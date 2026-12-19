@@ -4,19 +4,21 @@ Use the same package to run experiments on interfaces, workflows, content or bac
 
 ## Install
 
-Download the package from **Connect** or **API guide** in ExperimentHub. Place it in your project root and run:
+The SDK is distributed as a GitHub archive. npm installs it under the name `@raam751/sdk`.
 
 ```sh
-npm install ./experimenthub-sdk-0.1.0.tgz
+npm install https://raw.githubusercontent.com/Raam751/Experiment-hub/main/dashboard/public/raam751-sdk-0.1.0.tgz
 ```
 
-Requires an ExperimentHub server. [Run your own workspace](https://github.com/Raam751/Experiment-hub#deploy-on-render) or use an existing one. Node 18+ with fetch, ESM and CommonJS, TypeScript declarations, no runtime dependencies. For a browser bundle, import only `@experimenthub/sdk/browser`. Keep the runtime key in server environment variables. The server and browser examples below are alternatives for different application architectures.
+For offline installation, download the archive from **Connect** or **API guide** in ExperimentHub. Place it in your project root and run `npm install ./raam751-sdk-0.1.0.tgz`.
+
+Requires an ExperimentHub server. [Run your own workspace](https://github.com/Raam751/Experiment-hub#deploy-on-render) or use an existing one. Node 18+ with fetch, ESM and CommonJS, TypeScript declarations, no runtime dependencies. For a browser bundle, import only `@raam751/sdk/browser`. Keep the runtime key in server environment variables. The server and browser examples below are alternatives for different application architectures.
 
 ## Server integration
 
 ```js
-import { createExperimentHub } from '@experimenthub/sdk';
-// CommonJS: const { createExperimentHub } = require('@experimenthub/sdk');
+import { createExperimentHub } from '@raam751/sdk';
+// CommonJS: const { createExperimentHub } = require('@raam751/sdk');
 const hub = createExperimentHub({
   baseUrl: process.env.EXPERIMENT_API_URL, // e.g. http://127.0.0.1:3300
   apiKey: process.env.EXPERIMENT_RUNTIME_KEY
@@ -48,7 +50,7 @@ Run these calls from the relevant application events. A render attempt, unshown 
 For an app with browser rendering, mount a same-origin JSON endpoint on your own server. The example uses Express with JSON and persistent server-side session middleware already configured. Use a stable session visitor identifier, such as a random ID saved in the session at first visit. Keep the same identifier through login. Apply your usual origin, CSRF and rate-limit controls.
 
 ```js
-import { createSessionBridge } from '@experimenthub/sdk';
+import { createSessionBridge } from '@raam751/sdk';
 const bridge = createSessionBridge(hub, {
   12: ['checkout_old', 'checkout_compact'],
   18: ['list', 'grid']
@@ -67,7 +69,7 @@ app.post('/api/experiments', async (req, res) => {
 The bridge stores assignments under `session.experimentHub`. It only accepts assignment and exposure for configured experiments. An exposure must match the session's current opaque reference. The browser receives only `{experimentId, key, reference}`. Mount the route once for all your experiments. The browser module uses relative, same-origin URLs and no runtime credentials.
 
 ```js
-import { createBrowserClient } from '@experimenthub/sdk/browser';
+import { createBrowserClient } from '@raam751/sdk/browser';
 const client = createBrowserClient(); // defaults to /api/experiments
 const variant = await client.assign(12).catch(() => null);
 const views = new Map([['checkout_old', renderOld], ['checkout_compact', renderCompact]]);
@@ -101,7 +103,7 @@ This returns `null` for a visitor without an acknowledged exposure. Persist the 
 Create and start a fixed test with mapping keys `blank_list` and `guided_list`. Use “first valid task saved” as the goal. Set the ID and URL to your local values:
 
 ```sh
-EXPERIMENT_ID=12 EXPERIMENT_API_URL=http://127.0.0.1:3300 node node_modules/@experimenthub/sdk/examples/tasks/server.mjs
+EXPERIMENT_ID=12 EXPERIMENT_API_URL=http://127.0.0.1:3300 node node_modules/@raam751/sdk/examples/tasks/server.mjs
 ```
 
 Open http://localhost:3450 in a fresh profile. The plain form and suggested starter tasks use the same save endpoint. Choosing a suggestion is not a conversion. Save the first task and refresh **Review results → Live traffic**. Later tasks do not add conversions. The sample uses in-memory sessions, plain HTTP on loopback, and ephemeral task storage. Production applications should supply their normal server sessions and persistence.

@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { createExperimentHub } from '@experimenthub/sdk';
-import { createBrowserClient } from '@experimenthub/sdk/browser';
+import { createExperimentHub } from '@raam751/sdk';
+import { createBrowserClient } from '@raam751/sdk/browser';
 import { createTaskApp } from '../examples/tasks/server.mjs';
 
 // A real HTTP session and save endpoint, with a recording transport replacing only the upstream API.

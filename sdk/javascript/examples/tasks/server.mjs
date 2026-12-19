@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
-import { createExperimentHub, createSessionBridge, ExperimentHubError } from '@experimenthub/sdk';
+import { createExperimentHub, createSessionBridge, ExperimentHubError } from '@raam751/sdk';
 
 export function createTaskApp({ hub, experimentId }) {
   const bridge = createSessionBridge(hub, { [experimentId]: ['blank_list', 'guided_list'] });

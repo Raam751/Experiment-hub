@@ -1,4 +1,4 @@
-export const sdkFile = 'experimenthub-sdk-0.1.0.tgz';
+export const sdkFile = 'raam751-sdk-0.1.0.tgz';
 export function sdkExamples(baseUrl, experimentId, keys) {
   const options = `const hub = createExperimentHub({
   baseUrl: process.env.EXPERIMENT_API_URL || ${JSON.stringify(baseUrl)},
@@ -7,7 +7,7 @@ export function sdkExamples(baseUrl, experimentId, keys) {
 const experimentId = ${Number(experimentId)};
 const keys = ${JSON.stringify(keys, null, 2)};`;
   return {
-    server: `import { createExperimentHub } from '@experimenthub/sdk';
+    server: `import { createExperimentHub } from '@raam751/sdk';
 
 ${options}
 
@@ -20,7 +20,7 @@ export async function choose(visitorId) {
 // A null match means show the default without tracking.
 export const shown = match => match && hub.expose(match);
 export const completed = match => match && hub.convert(match);`,
-    route: `import { createExperimentHub, createSessionBridge } from '@experimenthub/sdk';
+    route: `import { createExperimentHub, createSessionBridge } from '@raam751/sdk';
 
 ${options}
 const bridge = createSessionBridge(hub, { [experimentId]: keys });
@@ -41,7 +41,7 @@ export function mount(app) {
 // Call after your product confirms success for the exposed session.
 export const completed = session =>
   bridge.convert(session, session.visitorId, experimentId);`,
-    browser: `import { createBrowserClient } from '@experimenthub/sdk/browser';
+    browser: `import { createBrowserClient } from '@raam751/sdk/browser';
 
 const client = createBrowserClient();
 const experimentId = ${Number(experimentId)};

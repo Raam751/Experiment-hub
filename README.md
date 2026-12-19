@@ -10,18 +10,18 @@ Fixed traffic allocation is the default. An optional adaptive mode uses a Python
 
 ## JavaScript SDK
 
-[Download the SDK](dashboard/public/experimenthub-sdk-0.1.0.tgz) · [Server and browser guide](sdk/javascript/README.md) · [Working task app](sdk/javascript/examples/tasks/server.mjs)
+[Download the SDK](dashboard/public/raam751-sdk-0.1.0.tgz) · [Server and browser guide](sdk/javascript/README.md) · [Working task app](sdk/javascript/examples/tasks/server.mjs)
 
-Install the package directly from GitHub in your application directory.
+Install the SDK from GitHub in your application directory. This archive provides the `@raam751/sdk` import. Registry publication is pending.
 
 ```sh
-npm install https://raw.githubusercontent.com/Raam751/Experiment-hub/main/dashboard/public/experimenthub-sdk-0.1.0.tgz
+npm install https://raw.githubusercontent.com/Raam751/Experiment-hub/main/dashboard/public/raam751-sdk-0.1.0.tgz
 ```
 
 You can also download the same archive from **API guide** or the **Connect** tab. The server client supports ESM, CommonJS and TypeScript. Use the browser helper with a same-origin server session route to keep runtime credentials private.
 
 ```js
-import { createExperimentHub } from '@experimenthub/sdk';
+import { createExperimentHub } from '@raam751/sdk';
 const hub = createExperimentHub({
   baseUrl: process.env.EXPERIMENT_API_URL,
   apiKey: process.env.EXPERIMENT_RUNTIME_KEY

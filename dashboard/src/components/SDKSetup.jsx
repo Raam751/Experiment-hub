@@ -23,14 +23,14 @@ export default function SDKSetup({ experimentId, keys }) {
   const [tab, setTab] = useState('server');
   const base = new URL(API_BASE, window.location.origin).href.replace(/\/$/, '');
   const examples = sdkExamples(base, experimentId, keys);
-  const install = 'npm install ./' + sdkFile;
+  const install = 'npm install https://raw.githubusercontent.com/Raam751/Experiment-hub/main/dashboard/public/' + sdkFile;
   return <section className="card sdk-setup">
     <div className="card-header">
       <div><div className="eyebrow">JAVASCRIPT SDK · v0.1.0</div>
         <h3>Connect your application</h3></div>
       <a href={'/' + sdkFile} download={sdkFile} className="btn btn-primary">Download SDK ↓</a>
     </div>
-    <p>Save the package in your project folder, then run this command. Includes TypeScript declarations and a working task app.</p>
+    <p>Run this command in your app’s project folder to install <code>@raam751/sdk</code> from GitHub. The download includes TypeScript declarations and a working task app.</p>
     <div className="sdk-install"><code>{install}</code><CopyButton text={install} /></div>
     <details>
       <summary>Integration code · experiment #{experimentId}</summary>

@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { createExperimentHub, createSessionBridge, ExperimentHubError } from '@experimenthub/sdk';
-import { createBrowserClient } from '@experimenthub/sdk/browser';
+import { createExperimentHub, createSessionBridge, ExperimentHubError } from '@raam751/sdk';
+import { createBrowserClient } from '@raam751/sdk/browser';
 
 const baseUrl = 'https://example.test/api/';
 const receipt = { accepted: 1, inserted: 1, duplicates: 0 };
@@ -14,7 +14,7 @@ function response(key = 'compact', id = 23) {
 const make = (fetch, options) => createExperimentHub({ baseUrl, fetch, retries: 0, ...options });
 
 test('CommonJS and ESM expose the same server API', () => {
-  assert.equal(createRequire(import.meta.url)('@experimenthub/sdk').createExperimentHub, createExperimentHub);
+  assert.equal(createRequire(import.meta.url)('@raam751/sdk').createExperimentHub, createExperimentHub);
 });
 
 test('session round trip preserves attribution, base path, and server-only credentials', async () => {
