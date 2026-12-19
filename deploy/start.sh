@@ -11,6 +11,24 @@ node bootstrap-admin.js
 # Only the dashboard and /api are public. Restart the container if either process exits.
 /opt/optimizer/bin/uvicorn main:app --app-dir bandit-service --host 127.0.0.1 --port 8000 &
 optimizer=$!
+# A cold SciPy import can take seconds. Start the API once the optimizer responds.
+trap 'kill -TERM "$optimizer" 2>/dev/null || true' EXIT
+python3 - <<'PY'
+import os
+import time
+from urllib.request import urlopen
+
+deadline = time.monotonic() + 60
+while time.monotonic() < deadline:
+    try:
+        with urlopen(os.environ['BANDIT_SERVICE_URL'] + '/health', timeout=1) as response:
+            if response.status == 200:
+                break
+    except OSError:
+        time.sleep(0.5)
+else:
+    raise SystemExit('Optimizer failed to become ready')
+PY
 node server.js &
 api=$!
 shutdown() {
