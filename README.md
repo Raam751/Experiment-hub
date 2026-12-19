@@ -221,6 +221,10 @@ The callback checks that the experiment is running and adaptive, validates a com
 
 ## Deploy on Render
 
+**Existing backend.** The [dashboard-only Blueprint](deploy/dashboard.render.yaml) builds the React app against the existing ExperimentHub API. For your own backend, change `VITE_API_URL` before deploying. Add the dashboard origin to the API's `FRONTEND_URL` and set `DISABLE_REGISTRATION=true` on a private workspace. Specify `RUNTIME_API_KEY` on the API and keep the same key on your application server. This option reuses backend accounts, experiments and storage.
+
+**New backend.** Use the following option to create an independent workspace.
+
 [Deploy a new workspace](https://render.com/deploy?repo=https://github.com/Raam751/Experiment-hub) using [render.yaml](render.yaml). This creates a single Docker web service and an internal PostgreSQL database in Singapore. The React dashboard and Express API share an origin. The Python optimizer listens on loopback inside the container.
 
 1. Review the Blueprint before applying it. Both resources default to the free plan. Free web services sleep after inactivity and [free databases expire after 30 days](https://render.com/docs/free). Choose durable storage before collecting real user data.

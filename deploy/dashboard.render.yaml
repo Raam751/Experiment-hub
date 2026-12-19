@@ -1,0 +1,18 @@
+# Hosted dashboard for the existing ExperimentHub API. No additional database.
+services:
+  - type: web
+    name: experimenthub
+    runtime: static
+    rootDir: dashboard
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    autoDeployTrigger: "off"
+    envVars:
+      - key: VITE_API_URL
+        value: https://experiment-api-lhqi.onrender.com
+      - key: VITE_DISABLE_REGISTRATION
+        value: "true"
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
