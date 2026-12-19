@@ -1,0 +1,54 @@
+# Test and demonstrate ExperimentHub
+
+The primary workflow is **Define → Connect → Sandbox → Review results**. It applies to any experience with a measurable binary outcome. Homepage and checkout screens live under **Examples · optional UI previews** and are not implementations of your experiment.
+
+## Start locally
+
+Apply all migrations through `009_generic_experiments.sql` using the README. Open the local dashboard (default Docker: http://localhost; the current development preview: http://localhost:8088). Sign in with the seeded local admin `admin@experiment.io` / `Admin123`. Do not use these development credentials in production.
+
+You act as the **product manager/admin** while defining a test. In Sandbox, you simulate visitor actions and developer event calls. The real product's developer implements the experiences and tracking. Registered viewer accounts can inspect results but cannot create experiments or send sandbox events.
+
+Local changes do not update GitHub or the hosted deployment.
+
+## Five-minute walkthrough: payment workflow
+
+1. Click **+ New Experiment**. The builder starts empty. Either fill it yourself or expand **Optional starting templates** and choose **Checkout form**. Use a unique name.
+2. Define a hypothesis, such as “Reducing optional fields will increase successful payments.” Set goal **Payment completed** and definition **Record only after the payment provider confirms success; exclude failures and button clicks.**
+3. Describe the control and treatment. For example: existing full form versus a shorter form with optional email removed. Give each a distinct developer mapping key, such as `checkout_full` and `checkout_short`. These keys are references, not executable code.
+4. Keep fixed 50/50 allocation and create the draft. In **Connect**, inspect the persisted descriptions, actual variant IDs, mapping keys, conversion contract and tailored server helper code.
+5. Open **Sandbox**, then **Assign visitor**. A visitor and variant appear in the trace. No exposure or conversion is recorded. Conversion is disabled.
+6. Click **Simulate exposure**. This manually represents showing the actual experience; it does not render a checkout or make a payment. Conversion becomes enabled.
+7. Click **Simulate conversion**. The trace shows the same visitor and variant in both events. The button disables after success.
+8. Open **View sandbox results**. Demo traffic shows one exposure and one conversion. Switch to **Live traffic**: it remains empty. One successful simulated visitor does not establish a winning variant.
+9. Assign another visitor and record only exposure to represent abandonment. A new visitor can receive the same variant; hashing does not alternate A and B. Use **Generate demo traffic** only for explicitly synthetic exploration.
+10. Visit **Examples · optional UI previews** to explore the predefined homepage and checkout illustrations. They are optional teaching examples; their actions also write only Demo traffic, never proof that your real payment goal happened.
+
+## From sandbox to a real product
+
+Your product obtains an assignment using a persistent visitor ID, maps the variant ID/key to its own implementation, records exposure when shown, and records conversion when the defined success condition occurs. Preserve the same identity and variant through the whole flow. Keep runtime keys on the server. Start the experiment before live collection; paused and ended experiments reject live events.
+
+A payment integration should use the provider-confirmed payment outcome. Analytics retry must not charge the customer again. Your application owns webhook verification, order/payment processing, and reliable event delivery. ExperimentHub does not process payments.
+
+Other uses follow the same pattern: a thumbnail can measure playback started; navigation can measure a collection-page visit. Email/SMS requires your own sending, identity and observation integration. Delivery is not proof that someone viewed the content. Revenue, quantity, time-to-completion and preference ratings are not supported by the binary metric model.
+
+## Review and explain results
+
+- Counts deduplicate visitor–variant events within each source. Conversion requires a matching exposure.
+- Observed rates and relative lift are descriptive. Fixed tests show per-variant Wilson intervals, not a significance test of the difference or an automatic stopping rule.
+- Monthly scenarios use eligible traffic × the observed absolute rate difference. They assume full rollout and stable rates; they are not forecasts. Both variants need exposures. Traffic and target inputs start blank.
+- Plan duration and sample size before a real decision. End the experiment when appropriate and record a rationale. Ending does not deploy a variant.
+- Adaptive mode is optional and locked at creation. Manual Thompson Sampling updates use live data only and may reassign returning visitors. It is not GenAI or a fixed-test significance claim.
+
+## Interview explanation
+
+“ExperimentHub separates experiment configuration from experience implementation. A PM defines the question, experiences and success condition; a developer maps variant IDs to product behavior and instruments the lifecycle. The sandbox demonstrates assignment, exposure validation, deduplication and conversion attribution without polluting live metrics. The same contract supports payment flows, layouts, assets and campaigns, within the current binary-outcome model.”
+
+Be candid about boundaries: no visual website editor, automatic signup/payment detection, campaign sender, preference survey, automated winner selection, or production-grade attribution window. AI assistance is [planned](AI_PLAN.md), not connected.
+
+## Troubleshooting
+
+- **Cannot reach API:** check the API is running and frontend API URL/proxy is configured; `/health` checks liveness and `/ready` checks basic DB access.
+- **Missing columns:** apply all migrations through 009 to the database actually used by the API.
+- **Sandbox unavailable:** use admin access and a draft/running experiment with at least two variants totaling 100%.
+- **Conversion rejected:** record matching exposure first. Use the same visitor and variant.
+- **Old records lack definitions:** migration preserves them without inventing descriptions. Confirm the success condition before integration; create a new fully specified experiment for a fresh comparison.

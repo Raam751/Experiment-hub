@@ -1,204 +1,275 @@
-# Enterprise Feature Flag & Bayesian Experimentation Platform
+# ExperimentHub
 
-A backend-heavy platform for running feature flags and A/B experiments with real-time traffic optimization using Thompson Sampling. Built as a polyglot system — Node.js handles the API layer, Python runs the ML optimization.
+**Take a product hypothesis from setup to measurable visitor outcomes.**
 
-## Why I built this
+ExperimentHub is an A/B experimentation prototype for a developer–product manager team. Define two experiences, integrate assignment and event tracking into a website, and compare conversion outcomes. A generic integration sandbox lets you trace assignment, exposure, and conversion before connecting a real product. Homepage and checkout UI illustrations are optional examples.
 
-I wanted something deeper than a typical CRUD project. Most "portfolio projects" are just REST wrappers around a database. This one actually solves real problems — deterministic user bucketing, stateful experiment lifecycles, real-time metrics aggregation, and Bayesian optimization of traffic allocation.
+Fixed traffic allocation is the default. An optional adaptive mode uses a Python service to recalculate traffic weights with Thompson Sampling.
 
-The goal was to build something I could actually explain in an interview without just saying "I made an API that does CRUD."
+[Testing and interview walkthrough](docs/DEMO.md) · [Homepage integration](docs/HOMEPAGE_INTEGRATION.md) · [AI roadmap](docs/AI_PLAN.md) · [Deploy on Render](#deploy-on-render) · [Local setup](#run-locally) · [Architecture](#architecture) · [Limitations](#scope-and-limitations)
 
-## Architecture
+## JavaScript SDK
 
-```
-┌──────────────────────────────────────────────────────────────┐
-│                     React Dashboard (:5173)                   │
-│              Login · Experiments · Variants · Metrics          │
-│              React Router · JWT decode · Auto-logout           │
-└──────────────────────┬───────────────────────────────────────┘
-                       │ fetch()
-┌──────────────────────▼───────────────────────────────────────┐
-│                   Node.js API (:3000)                         │
-│                                                               │
-│  Auth (JWT + bcrypt)    Experiments CRUD    Variants CRUD     │
-│  State Machine          Event Ingestion    Metrics Aggregation│
-│  Deterministic Hashing  Redis Caching      Cache Invalidation │
-│  Rate Limiting          Role-Based Access  Structured Logging │
-│                                                               │
-│  ┌─────────────────┐  ┌───────────┐  ┌──────────────────┐   │
-│  │  PostgreSQL      │  │  Redis    │  │ Internal API     │   │
-│  │  (persistence)   │  │  (cache)  │  │ (API key auth)   │   │
-│  └─────────────────┘  └───────────┘  └────────┬─────────┘   │
-└──────────────────────────────────────────────────┬────────────┘
-                                                   │ HTTP
-┌──────────────────────────────────────────────────▼────────────┐
-│                Python FastAPI Service (:8000)                  │
-│                                                               │
-│  Thompson Sampling (Beta Distribution + Monte Carlo)          │
-│  scipy.stats.beta · numpy · 10K simulations per request       │
-└───────────────────────────────────────────────────────────────┘
+[Download the SDK](dashboard/public/experimenthub-sdk-0.1.0.tgz) · [Server and browser guide](sdk/javascript/README.md) · [Working task app](sdk/javascript/examples/tasks/server.mjs)
+
+Install the package directly from GitHub in your application directory.
+
+```sh
+npm install https://raw.githubusercontent.com/Raam751/Experiment-hub/main/dashboard/public/experimenthub-sdk-0.1.0.tgz
 ```
 
-## Tech Stack
+You can also download the same archive from **API guide** or the **Connect** tab. The server client supports ESM, CommonJS and TypeScript. Use the browser helper with a same-origin server session route to keep runtime credentials private.
 
-**Backend API:** Node.js, Express v4, PostgreSQL (raw SQL, no ORM), Redis, JWT, bcrypt, Pino logging, express-rate-limit
-
-**ML Service:** Python, FastAPI, NumPy, SciPy (Beta distribution for Thompson Sampling)
-
-**Frontend:** React (Vite), React Router, vanilla CSS
-
-**Infrastructure:** Docker, docker-compose, nginx
-
-**Testing:** Jest (Node.js), Pytest (Python) — 45 tests across both services
-
-## What's actually interesting here
-
-### Deterministic User Assignment
-Users get assigned to variants using SHA-256 hashing — `hash(experimentId + userId) % 100` gives a stable bucket number. No database lookup needed, no sessions, completely stateless. The same user always lands in the same bucket.
-
-### State Machine for Experiment Lifecycle
-Experiments follow a strict `draft → running → paused → ended` lifecycle. The state machine prevents illegal transitions (you can't go from `ended` back to `draft`). Variants can only be modified in `draft` status. Starting an experiment requires at least 2 variants with weights summing to exactly 100.
-
-### Pre-Aggregated Metrics
-Instead of running expensive `COUNT(*)` queries on the events table every time someone opens the dashboard, I built a pre-aggregation step. Raw events get crunched into a `metrics` table using `INSERT ... ON CONFLICT DO UPDATE`. The dashboard reads from the pre-computed snapshot.
-
-### Thompson Sampling (the ML part)
-The Python service implements multi-armed bandit optimization. For each variant, it models the conversion rate as a Beta distribution (`Beta(1 + conversions, 1 + exposures - conversions)`), draws 10,000 Monte Carlo samples, and calculates how often each variant "wins." The winning probability becomes the new traffic weight.
-
-### Service-to-Service Communication
-The Node API and Python service talk over HTTP, authenticated with a shared API key using constant-time comparison (not JWT — there's no user session in service-to-service calls). When Python calculates new weights, it pushes them back to Node via a reverse callback, which updates the database inside a PostgreSQL transaction and invalidates the Redis cache.
-
-### Security
-- Passwords validated for strength (8+ chars, letters + numbers)
-- Rate limiting on auth endpoints (5 login attempts / 15 min)
-- Role-based access: users register as `viewer` by default; only existing admins can promote
-- API key authentication for runtime and internal endpoints with timing-safe comparison
-- Graceful shutdown with connection draining
-
-## Project Structure
-
-```
-├── src/                          # Node.js backend
-│   ├── configs/                  # DB pool, Redis client, Pino logger
-│   ├── controllers/              # HTTP request handlers
-│   ├── middlewares/              # JWT auth, role guard, API key (timing-safe)
-│   ├── migrations/               # Raw SQL schema files + tracked runner
-│   ├── repositories/             # Database queries
-│   ├── routes/                   # Express route definitions
-│   ├── services/                 # Business logic layer
-│   ├── utils/                    # State machine, hashing
-│   ├── __tests__/                # Jest unit tests
-│   ├── seed.js                   # Demo data seeder
-│   ├── app.js                    # Express app setup
-│   └── server.js                 # Entry point + graceful shutdown
-│
-├── bandit-service/               # Python ML microservice
-│   ├── main.py                   # FastAPI app + /optimize endpoint
-│   ├── thompson.py               # Thompson Sampling algorithm
-│   ├── schemas.py                # Pydantic request/response models
-│   ├── test_thompson.py          # Pytest tests
-│   └── requirements.txt
-│
-├── dashboard/                    # React frontend
-│   └── src/
-│       ├── api.js                # API client with JWT handling + expiry check
-│       ├── components/           # Layout, ProtectedRoute
-│       ├── pages/                # Login, Dashboard, Experiment
-│       └── index.css             # Dark theme styles
-│
-├── docker-compose.yml            # One-command full-stack setup
-├── Makefile                      # make up, make migrate, make seed
-└── README.md
+```js
+import { createExperimentHub } from '@experimenthub/sdk';
+const hub = createExperimentHub({
+  baseUrl: process.env.EXPERIMENT_API_URL,
+  apiKey: process.env.EXPERIMENT_RUNTIME_KEY
+});
+const match = await hub.assign(experimentId, visitorId);
+// Select the implementation using match.key. Retain match on the server.
+// Once displayed, call await hub.expose(match).
+// Once the action succeeds, call await hub.convert(match).
 ```
 
-## Quick Start
+Run `npm test` in `sdk/javascript` for the SDK tests. Run `npm run bundle` there after SDK changes to regenerate the downloadable npm archive. Update the SDK filename and version in the dashboard when bumping the package version.
 
-### Option 1: Docker (recommended)
+## The product workflow
+
+1. **Define** a hypothesis, explicit conversion definition, and two experiences with descriptions and developer mapping keys. Creation saves a draft and a 50/50 control–treatment pair in one database transaction.
+2. **Connect** your website using an experiment-specific server-side example. Assign a persistent visitor ID, render the matching experience, record exposure, and record conversion when the goal occurs.
+3. **Sandbox** the API contract. Assign a visitor without recording exposure, acknowledge a simulated display, then simulate the defined conversion. Inspect the event trace and review Demo traffic separately from Live traffic.
+4. **Review results** by dataset. Compare observed conversion rates and descriptive uncertainty intervals. End the experiment and record a decision with its rationale.
+
+A product manager can configure and review experiments. A developer must implement the actual experiences and tracking on the target website. ExperimentHub does not visually edit websites, collect preference votes, automatically declare a winner, or deploy the selected experience.
+
+### Choosing a product interface
+
+`POST /experiments/:id/assign` returns a `variant.id` for tracking and a `variant.implementation_key` for rendering. If the key is blank, the API supplies `variant_<id>`. Only render keys your application supports. If assignment fails or the key is unknown, show the ordinary experience without recording exposure.
+
+For example, GitGuru uses `lesson_terminal` to start with a command prompt and `lesson_visual` to start with a clickable command board. Both run the same lesson engine. The client records an exposure once the assigned interface is visible and a conversion when the engine validates the first lesson. This tests the starting interface. Learners may still switch modes. The local sample is for checking the integration, with no claim about which interface performs better.
+
+## What is implemented
+
+- Neutral guided setup with an explicit conversion definition, experience descriptions, developer mappings, and optional adaptive mode.
+- Optional editable templates: checkout forms, CTA copy, navigation, mini carts, media thumbnails, and message campaigns. These are illustrative ideas, not verified case studies or promised uplifts.
+- Draft variant editing and launch validation: at least two variants, exactly one control, and weights totaling 100%.
+- Experiment lifecycle: draft → running; running ↔ paused; running/paused → ended. Ended experiments cannot restart.
+- Deterministic SHA-256 visitor bucketing with an optional Redis cache for experiment configuration.
+- Transactional live-event ingestion, matching-exposure checks, and event deduplication.
+- Separate **Live**, **Demo**, and **Historical / unclassified** result datasets.
+- Generic integration sandbox and batch traffic simulation; optional homepage/signup and checkout previews in a separate Examples area.
+- Monthly full-rollout impact scenarios from the observed rate difference and user-entered eligible traffic, explicitly separated from evidence of significance.
+- Observed conversion rates, relative lift, and descriptive 95% Wilson intervals for fixed tests.
+- Live-only adaptive allocation through a Node → Python → Node callback, with transactional weight updates and cache invalidation.
+- JWT authentication and admin/viewer roles. New registrations receive viewer access.
+
+Only binary conversion outcomes are supported. Preference ratings, revenue, purchase quantity, duration metrics, campaign delivery, automatic open tracking, and cross-device attribution are not implemented. The developer must implement the experiences and emit valid events.
+
+## Run locally
+
+### Docker Compose
+
+Prerequisites: Git, Docker, and Docker Compose. Run the commands from the repository root using this updated checkout.
 
 ```bash
-make up          # Starts Postgres, Redis, API, Python service, Dashboard
-make migrate     # Creates database tables
-make seed        # Populates demo data (login: admin@experiment.io / Admin123)
+docker compose up --build -d
+docker compose exec api npm run migrate
+docker compose exec api npm run seed
 ```
 
-Then open `http://localhost` for the dashboard.
+Open [http://localhost](http://localhost).
 
-### Option 2: Manual
+**Seeded local login:** `admin@experiment.io` / `Admin123`.
 
-#### Prerequisites
-- Node.js 18+
-- Python 3.10+
-- PostgreSQL
-- Redis
+The seed command resets the demo admin password and updates demo experiments. Use it only for a disposable local demo database, not to repair an existing production login. These credentials are not guaranteed to exist on a hosted deployment.
 
-#### 1. Backend (Node.js)
+Default ports: dashboard **80**, API **3000**, optimizer **8000**, PostgreSQL **5432**, Redis **6379**. If the application ports are occupied, choose alternatives consistently:
 
 ```bash
+API_PORT=3300 DASHBOARD_PORT=8088 BANDIT_PORT=8800 docker compose up --build -d
+```
+
+Then use [http://localhost:8088](http://localhost:8088). PostgreSQL and Redis still require their default ports to be available. The dashboard's nginx proxy routes `/api` to the API service inside Docker.
+
+Useful commands:
+
+```bash
+docker compose logs -f api bandit
+docker compose down
+```
+
+The Makefile also provides `make up`, `make migrate`, `make seed`, and `make logs`. Stopping the stack preserves the database volume.
+
+### Without Docker
+
+Prerequisites: Node.js 22+, Python 3.10+, and PostgreSQL. Redis is optional: leave `REDIS_URL` empty to run without caching.
+
+Create a local PostgreSQL database, then configure the backend:
+
+```bash
+createdb experiment_platform
 cd src
-cp .env.example .env       # update DATABASE_URL, JWT_SECRET, etc.
-npm install
-npm run migrate            # creates tables
-npm run seed               # populates demo data
-npm run dev                # starts on :3000
+cp .env.example .env
+npm ci
 ```
 
-#### 2. ML Service (Python)
+Edit `src/.env` for your database URL, JWT secret, and service configuration. Then:
+
+```bash
+npm run migrate
+npm run seed
+npm run dev
+```
+
+In a second terminal, start the optimizer:
 
 ```bash
 cd bandit-service
-python3 -m venv venv
-source venv/bin/activate
+python3 -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
+# Use the SAME BANDIT_API_KEY value configured in src/.env.
+export BANDIT_API_KEY=change-this-too
+export NODE_SERVICE_URL=http://127.0.0.1:3000
 uvicorn main:app --reload --port 8000
 ```
 
-#### 3. Dashboard (React)
+In a third terminal, start the dashboard:
 
 ```bash
 cd dashboard
-npm install
-npm run dev                # starts on :5173
+cp .env.example .env
+npm ci
+npm run dev
 ```
 
-**Demo credentials:** `admin@experiment.io` / `Admin123`
+Open [http://localhost:5173](http://localhost:5173). Set `VITE_API_URL` to the API URL if you use another port. An existing `dashboard/.env.local` can override `.env`; check it if the browser connects to the wrong backend.
 
-## Running Tests
+## Test it yourself
+
+Follow [the walkthrough](docs/DEMO.md) for a click-by-click test and interview script. Start with a **new fixed experiment** rather than changing a seeded example.
+
+Run automated checks from the repository root:
 
 ```bash
-# Node.js tests (37 tests)
-cd src && npm test
+npm ci --prefix src
+npm test --prefix src -- --runInBand
 
-# Python tests (8 tests)
-cd bandit-service && python -m pytest test_thompson.py -v
+npm ci --prefix dashboard
+npm test --prefix dashboard
+npm run lint --prefix dashboard
+npm run build --prefix dashboard
+
+# In the Python environment where requirements.txt is installed:
+python -m pytest bandit-service -q
 ```
 
-## API Endpoints
+The current suites contain 69 backend tests, 8 frontend calculation tests, and 15 Python tests. Browser walkthroughs are manual; they are not a browser automation test suite.
 
-| Method | Endpoint | Auth | Description |
-|--------|----------|------|-------------|
-| POST | `/auth/register` | — | Register (always as viewer) |
-| POST | `/auth/login` | — | Login, returns JWT |
-| POST | `/auth/promote` | JWT (admin) | Promote user role |
-| GET | `/experiments` | JWT | List all experiments |
-| POST | `/experiments` | JWT (admin) | Create experiment |
-| PATCH | `/experiments/:id/status` | JWT (admin) | Transition status |
-| POST | `/experiments/:id/variants` | JWT (admin) | Add variant |
-| POST | `/experiments/:id/assign` | API Key | Deterministic user assignment |
-| POST | `/events` | API Key | Log exposure/conversion events |
-| GET | `/experiments/:id/metrics` | JWT | Get aggregated metrics |
-| POST | `/experiments/:id/optimize` | JWT (admin) | Trigger Thompson Sampling |
+With the default Docker stack running and seeded, run the end-to-end API check:
 
-## Environment Variables
-
-```
-PORT=3000
-DATABASE_URL=postgresql://localhost:5432/experiment_platform
-REDIS_URL=redis://localhost:6379
-JWT_SECRET=change-this-in-production
-JWT_EXPIRY=24h
-BANDIT_SERVICE_URL=http://127.0.0.1:8000
-BANDIT_API_KEY=change-this-too
-RUNTIME_API_KEY=                    # optional, protects assign/events endpoints
+```bash
+WORKFLOW_API=http://127.0.0.1:3000 \
+BANDIT_API_KEY=internal-service-key-change-me \
+python3 tests/workflow_smoke.py
 ```
 
-> **Note:** The repository directory name has a typo (`Featue_Flag_and_Experimentation`). If you clone it, consider renaming to `Feature_Flag_and_Experimentation`.
+Adjust the port and shared key for a different local setup. This test refuses non-local URLs. It creates test experiments and verifies setup, demo isolation, duplicate handling, lifecycle guards, fixed/adaptive restrictions, the Python callback, decision persistence, and draft cleanup. Some completed test experiments remain visible afterward.
+
+## Architecture
+
+```text
+React dashboard                         Your website's backend
+  JWT / admin or viewer                   Runtime API key
+          │                                      │
+          └─────────── Express API ────────────────┘
+                         │       │
+                    PostgreSQL   Redis (optional config cache)
+                         │
+                  Adaptive optimization request
+                         ↓
+                  Python / FastAPI
+                  Beta posterior sampling
+                         │
+                  Authenticated callback
+                         ↓
+                  Express API → transaction → cache invalidation
+```
+
+**Stack:** React, Vite, React Router, Express, PostgreSQL with parameterized SQL, Redis, JWT/bcrypt, FastAPI, NumPy, SciPy, nginx, and Docker Compose.
+
+### Assignment
+
+The backend hashes `experimentId:userId` with SHA-256, converts the first eight hex characters to an integer, and takes modulo 100. It maps the bucket to ordered variant weight ranges. Configuration comes from Redis or PostgreSQL; the live assignment itself is not persisted per visitor.
+
+An unchanged configuration gives the same assignment. Adaptive weight changes can move a returning visitor to another variant. This is deterministic bucketing, not sticky assignment across allocation changes.
+
+### Events and metrics
+
+A live event identifies an experiment, variant, visitor, and `exposure` or `conversion` type. The API verifies that the experiment is running and that the variant belongs to it. Conversions require an exposure for the same visitor and variant. A batch is committed or rolled back as a unit.
+
+New events are deduplicated by experiment + variant + visitor + type + source. Each exposed visitor can convert once per variant and dataset. Metrics count these visitor–variant outcomes and persist aggregates in a metrics table. The dashboard currently requests recomputation when loading or refreshing results; this is not a streaming analytics pipeline.
+
+Demo endpoints require an admin JWT and write only `demo` events. The runtime endpoint rejects attempts to label incoming events as demo data. Adaptive optimization reads only live aggregates.
+
+### Adaptive allocation
+
+For each variant, Python samples from `Beta(1 + conversions, 1 + exposures - conversions)` 10,000 times. The fraction of simulations where a variant has the largest sampled conversion rate determines its allocation, rounded to integer weights totaling 100%.
+
+The callback checks that the experiment is running and adaptive, validates a complete allocation, updates weights in a transaction, and invalidates cached configuration. This suggests traffic allocation; it does not establish statistical significance or automatically ship a winner.
+
+## Deploy on Render
+
+[Deploy a new workspace](https://render.com/deploy?repo=https://github.com/Raam751/Experiment-hub) using [render.yaml](render.yaml). This creates a single Docker web service and an internal PostgreSQL database in Singapore. The React dashboard and Express API share an origin. The Python optimizer listens on loopback inside the container.
+
+1. Review the Blueprint before applying it. Both resources default to the free plan. Free web services sleep after inactivity and [free databases expire after 30 days](https://render.com/docs/free). Choose durable storage before collecting real user data.
+2. Wait for `/api/ready` to return `{"status":"ready"}`. Startup applies pending migrations and creates one owner on an empty database. No demo data is loaded.
+3. Sign in with `owner@experimenthub.local` and the generated `BOOTSTRAP_ADMIN_PASSWORD` from the web service’s **Environment** page. Save it in a password manager. Updating that variable after initialization does not reset the owner. Public registration is disabled because this is one shared workspace.
+4. Create your experiment and use **Connect**. On your application server set `EXPERIMENT_API_URL` to the service URL ending in `/api` and `EXPERIMENT_RUNTIME_KEY` to the service’s `RUNTIME_API_KEY`. Never ship these keys to the browser or share your workspace key across unrelated teams.
+5. Use **Manual Deploy** for later code releases. The Blueprint disables automatic deploys from Git pushes.
+
+## Configuration and deployment
+
+The Node API reads `src/.env`; the dashboard reads Vite environment variables at build time. Python reads process environment variables.
+
+- **Node:** `DATABASE_URL`, `JWT_SECRET`, `JWT_EXPIRY`, `FRONTEND_URL`, optional `REDIS_URL`, `BANDIT_SERVICE_URL`, `BANDIT_API_KEY`, and `RUNTIME_API_KEY`.
+- **Python:** the same `BANDIT_API_KEY` and a `NODE_SERVICE_URL` reachable from the Python service.
+- **Dashboard:** `VITE_API_URL`, pointing to the public HTTPS API for a separately hosted frontend. The Docker build uses `/api` through nginx. A plain Vercel deployment needs the API URL configured; `/api` alone has no backend unless a proxy is provided.
+- **Database TLS:** use the provider's URL configuration or `DATABASE_SSL=true`. Certificate verification defaults to enabled. Local Docker PostgreSQL uses no TLS.
+- **Reverse proxy:** set `TRUST_PROXY` to the known proxy hop count for your host so rate limiting identifies clients correctly.
+
+Runtime assignment and event routes are open when `RUNTIME_API_KEY` is unset. Configure it for a public deployment and keep it on your application's server. The supplied Compose credentials and secrets are local-development defaults.
+
+### Upgrading to this workflow
+
+1. Back up the deployment database and review the environment configuration.
+2. Apply migrations through **009_generic_experiments.sql** before serving requests with the updated API.
+3. Deploy the compatible Node API and Python service, then rebuild the dashboard with its API URL.
+4. Verify login, experiment creation, source isolation, and live tracking with a test experiment.
+
+Migration 007 preserves existing events and snapshots as `legacy`, because their origin cannot be inferred reliably. Historical results remain accessible. Existing experiments become fixed-mode tests and retain their current weights. The migration does not create an admin account. Migration 008 adds optional demo patterns. Migration 009 adds conversion definitions, experience descriptions, and developer mapping keys; it preserves existing experiments and makes new API defaults generic. Older records have empty descriptions/definitions rather than fabricated ones.
+
+`/health` checks API liveness. `/ready` checks database access and the users table; it does **not** prove all migrations are applied or that the optimizer is available.
+
+## Scope and limitations
+
+This is a working experimentation prototype, not a production-ready experimentation suite.
+
+- A conversion measures an action, not a person's stated preference or satisfaction.
+- Wilson intervals describe uncertainty in individual rates; they are not a treatment-difference test, power calculation, sequential stopping rule, or automatic winner decision.
+- Adaptive reallocation can expose a visitor to multiple variants. Those results are descriptive, and fixed-test intervals are not shown.
+- No visual website editor, guardrail metrics, multi-tenant project isolation, or automatic deployment of an experience.
+- Further production work includes persistent/versioned assignments, concurrency-safe configuration changes, stronger operational monitoring, and dependency security updates.
+
+## Repository layout
+
+```text
+dashboard/        React UI, workflow components, calculation tests
+src/              Express API, services, SQL repositories, migrations, Jest tests
+bandit-service/   FastAPI optimizer, schemas, Pytest tests
+tests/            Local end-to-end API smoke test
+docs/DEMO.md      Manual acceptance checks and interview walkthrough
+docker-compose.yml
+Makefile
+```

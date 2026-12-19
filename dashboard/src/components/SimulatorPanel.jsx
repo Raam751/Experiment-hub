@@ -1,3 +1,4 @@
+import PropTypes from 'prop-types';
 import { useState } from 'react';
 import { simulateTraffic } from '../api';
 
@@ -30,17 +31,17 @@ export default function SimulatorPanel({ experimentId, variants, onSimulated }) 
 
   return (
     <div className="simulator-panel">
-      <div className="simulator-header" onClick={() => setOpen(!open)}>
-        <span className="section-label">Event Simulator</span>
+      <button type="button" className="simulator-header" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span className="section-label">Generate demo traffic</span>
         <span className="simulator-toggle">{open ? 'Hide' : 'Show'}</span>
-      </div>
+      </button>
 
       {open && (
         <div className="simulator-body">
           <p className="simulator-desc">
             Generate simulated user traffic to see metrics and optimization in action.
             Each simulated user gets deterministically assigned to a variant, then fires
-            an exposure event and a conversion event based on the configured rate.
+            an exposure event and a conversion event based on the configured rate. These events go only to Demo results. They never affect live metrics or live optimization.
           </p>
 
           <div className="simulator-controls">
@@ -102,3 +103,9 @@ export default function SimulatorPanel({ experimentId, variants, onSimulated }) 
     </div>
   );
 }
+
+SimulatorPanel.propTypes = {
+  experimentId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]).isRequired,
+  variants: PropTypes.arrayOf(PropTypes.object).isRequired,
+  onSimulated: PropTypes.func.isRequired,
+};

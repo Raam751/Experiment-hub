@@ -1,4 +1,4 @@
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+export const API_BASE = (import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:3000' : '/api')).replace(/\/$/, '');
 
 function decodeTokenPayload(token) {
   try {
@@ -54,13 +54,21 @@ async function request(path, options = {}) {
   const token = getToken();
   if (token) headers['Authorization'] = `Bearer ${token}`;
 
-  const res = await fetch(`${API_BASE}${path}`, { ...options, headers });
+  let res;
+  try {
+    res = await fetch(`${API_BASE}${path}`, { ...options, headers, signal: AbortSignal.timeout(45000) });
+  } catch (error) {
+    throw new Error(error.name === 'TimeoutError'
+      ? 'The API took too long to respond. It may be waking up; please retry.'
+      : 'Cannot reach the API. Check your connection or contact the project administrator.');
+  }
 
   let data;
   try {
     data = await res.json();
   } catch {
     if (!res.ok) throw new Error('Server returned an unexpected response');
+    if (res.status !== 204) throw new Error('The API returned HTML or invalid JSON. Check the deployment API URL.');
     data = {};
   }
 
@@ -90,8 +98,8 @@ export const register = (email, password) =>
 export const getExperiments = () => request('/experiments');
 export const getExperimentStats = () => request('/experiments/stats');
 export const getExperiment = (id) => request(`/experiments/${id}`);
-export const createExperiment = (name, description) =>
-  request('/experiments', { method: 'POST', body: JSON.stringify({ name, description }) });
+export const createExperiment = (setup) =>
+  request('/experiments', { method: 'POST', body: JSON.stringify(setup) });
 export const updateExperimentStatus = (id, status) =>
   request(`/experiments/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) });
 export const deleteExperiment = (id) =>
@@ -99,12 +107,16 @@ export const deleteExperiment = (id) =>
 
 // Variants
 export const getVariants = (expId) => request(`/experiments/${expId}/variants`);
-export const createVariant = (expId, name, weight, is_control) =>
-  request(`/experiments/${expId}/variants`, { method: 'POST', body: JSON.stringify({ name, weight, is_control }) });
+export const createVariant = (expId, name, weight, is_control, metadata = {}) =>
+  request(`/experiments/${expId}/variants`, { method: 'POST', body: JSON.stringify({ name, weight, is_control, ...metadata }) });
+
+export const updateVariant = (id, updates) =>
+  request(`/variants/${id}`, { method: 'PATCH', body: JSON.stringify(updates) });
+export const deleteVariant = (id) => request(`/variants/${id}`, { method: 'DELETE' });
 
 // Metrics
-export const getMetrics = (expId, compute = false) =>
-  request(`/experiments/${expId}/metrics${compute ? '?compute=true' : ''}`);
+export const getMetrics = (expId, compute = false, source = 'live') =>
+  request(`/experiments/${expId}/metrics?compute=${compute}&source=${encodeURIComponent(source)}`);
 
 // Optimize
 export const triggerOptimize = (expId) =>
@@ -120,3 +132,10 @@ export const simulateTraffic = (expId, userCount, conversionRates) =>
 // Assignment Preview
 export const previewAssignment = (expId, userId) =>
   request(`/experiments/${expId}/assignment-preview?user_id=${encodeURIComponent(userId)}`);
+
+export const visitDemo = (id, userId) => request(`/experiments/${id}/demo/visit`, { method: 'POST', body: JSON.stringify({ user_id: userId }) });
+export const convertDemo = (id, userId) => request(`/experiments/${id}/demo/convert`, { method: 'POST', body: JSON.stringify({ user_id: userId }) });
+export const saveDecision = (id, decision) => request(`/experiments/${id}/decision`, { method: 'PATCH', body: JSON.stringify({ decision }) });
+
+export const assignDemo = (id, userId) => request(`/experiments/${id}/demo/assign`, { method: 'POST', body: JSON.stringify({ user_id: userId }) });
+export const exposeDemo = (id, userId, variantId) => request(`/experiments/${id}/demo/exposure`, { method: 'POST', body: JSON.stringify({ user_id: userId, variant_id: variantId }) });

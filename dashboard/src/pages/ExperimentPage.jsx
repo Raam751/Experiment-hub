@@ -1,17 +1,25 @@
-import { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import { getExperiment, getVariants, getMetrics, updateExperimentStatus, createVariant, triggerOptimize } from '../api';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
+import { getExperiment, getVariants, getMetrics, updateExperimentStatus, createVariant, updateVariant, deleteVariant, triggerOptimize } from '../api';
 import TrafficBar from '../components/TrafficBar';
-import MetricsPanel from '../components/MetricsPanel';
-import SimulatorPanel from '../components/SimulatorPanel';
+import ExperimentResults from '../components/ExperimentResults';
+import ExperimentIntegration from '../components/ExperimentIntegration';
+import IntegrationSandbox from '../components/IntegrationSandbox';
+import DemoStorefront from '../components/DemoStorefront';
 import OptimizationResult from '../components/OptimizationResult';
-import AssignmentTester from '../components/AssignmentTester';
-import { useIsAdmin } from '../contexts/UserContext';
+import { useIsAdmin } from '../contexts/userHooks';
 
 export default function ExperimentPage() {
   const { id: experimentId } = useParams();
   const navigate = useNavigate();
   const isAdmin = useIsAdmin();
+  const [params,setParams] = useSearchParams();
+  const tab = ['setup','connect','demo','results','examples'].includes(params.get('tab')) ? params.get('tab') : 'setup';
+  const source = ['live','demo','legacy'].includes(params.get('source')) ? params.get('source') : 'live';
+  const go = (next, dataset = source) => setParams({ tab: next, source: dataset });
+  const [liveMetrics,setLiveMetrics] = useState([]);
+  const [loadedSource,setLoadedSource] = useState(null);
+  const latestRequest = useRef(0);
   const [experiment, setExperiment] = useState(null);
   const [variants, setVariants] = useState([]);
   const [metrics, setMetrics] = useState([]);
@@ -21,36 +29,37 @@ export default function ExperimentPage() {
   const [optimizeResult, setOptimizeResult] = useState(null);
   const [beforeWeights, setBeforeWeights] = useState([]);
   const [showAddVariant, setShowAddVariant] = useState(false);
-  const [variantForm, setVariantForm] = useState({ name: '', weight: '', is_control: false });
+  const [variantForm, setVariantForm] = useState({ name: '', weight: '', is_control: false, description: '', implementation_key: '' });
   const [actionLoading, setActionLoading] = useState(null);
+  const [editingId, setEditingId] = useState(null);
+  const [savingVariant, setSavingVariant] = useState(false);
 
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
+    const requestId = ++latestRequest.current;
     try {
-      const [exp, vars] = await Promise.all([
-        getExperiment(experimentId),
-        getVariants(experimentId)
+      const [exp, vars, selected, live] = await Promise.all([
+        getExperiment(experimentId), getVariants(experimentId),
+        getMetrics(experimentId, true, source), getMetrics(experimentId, true, 'live')
       ]);
-      setExperiment(exp);
-      setVariants(vars);
-      if (['running', 'paused', 'ended'].includes(exp.status)) {
-        const m = await getMetrics(experimentId, true);
-        setMetrics(m.data || []);
-      }
+      if (requestId !== latestRequest.current) return;
+      setLoadedSource(source);
+      setExperiment(exp); setVariants(vars); setMetrics(selected.data || []); setLiveMetrics(live.data || []);
     } catch (err) {
-      setError(err.message);
+      if (requestId === latestRequest.current) setError(err.message);
     } finally {
-      setLoading(false);
+      if (requestId === latestRequest.current) setLoading(false);
     }
-  };
+  }, [experimentId, source]);
 
-  useEffect(() => { fetchData(); }, [experimentId]);
+  useEffect(() => { fetchData(); }, [fetchData]);
 
   const handleStatusChange = async (newStatus) => {
+    if (newStatus === 'ended' && !window.confirm('End this experiment? Live collection will stop and it cannot be restarted.')) return;
     setActionLoading(newStatus);
     setError('');
     try {
       await updateExperimentStatus(experimentId, newStatus);
-      fetchData();
+      await fetchData();
     } catch (err) {
       setError(err.message);
     } finally {
@@ -62,12 +71,18 @@ export default function ExperimentPage() {
     e.preventDefault();
     setError('');
     try {
-      await createVariant(experimentId, variantForm.name, parseInt(variantForm.weight), variantForm.is_control);
+      setSavingVariant(true);
+      const updates = { ...variantForm, name: variantForm.name.trim(), weight: Number(variantForm.weight) };
+      if (editingId) await updateVariant(editingId, updates);
+      else await createVariant(experimentId, updates.name, updates.weight, updates.is_control, {description: updates.description, implementation_key: updates.implementation_key});
+      setEditingId(null);
       setShowAddVariant(false);
-      setVariantForm({ name: '', weight: '', is_control: false });
-      fetchData();
+      setVariantForm({ name: '', weight: '', is_control: false, description: '', implementation_key: '' });
+      await fetchData();
     } catch (err) {
       setError(err.message);
+    } finally {
+      setSavingVariant(false);
     }
   };
 
@@ -79,7 +94,7 @@ export default function ExperimentPage() {
     try {
       const result = await triggerOptimize(experimentId);
       setOptimizeResult(result.data);
-      setTimeout(fetchData, 500);
+      await fetchData();
     } catch (err) {
       setError(err.message);
     } finally {
@@ -104,11 +119,13 @@ export default function ExperimentPage() {
   };
 
   const isRunning = experiment.status === 'running';
-  const hasData = metrics.length > 0;
+  const hasData = liveMetrics.some(m => Number(m.exposures) > 0);
+  const totalWeight = variants.reduce((sum, v) => sum + Number(v.weight), 0);
+  const readyToStart = variants.length >= 2 && totalWeight === 100 && variants.filter(v => v.is_control).length === 1;
 
   return (
     <div className="container">
-      <button className="btn btn-secondary btn-sm" onClick={() => navigate('/')} style={{ marginBottom: 20 }}>
+      <button className="btn btn-secondary btn-sm" onClick={() => navigate('/workspace')} style={{ marginBottom: 20 }}>
         ← Back to Experiments
       </button>
 
@@ -117,7 +134,8 @@ export default function ExperimentPage() {
         <div className="card-header">
           <div>
             <h1 style={{ fontSize: '1.5rem', fontWeight: 700 }}>{experiment.name}</h1>
-            <p style={{ color: 'var(--text-secondary)', marginTop: 4 }}>{experiment.description}</p>
+            <p style={{ color: 'var(--text-secondary)', marginTop: 4 }}>{experiment.hypothesis || experiment.description}</p>
+            <p className="text-muted">Goal: {experiment.goal} · {experiment.mode === 'adaptive' ? 'Adaptive allocation' : 'Fixed A/B test'}</p>
           </div>
           <span className={`badge badge-${experiment.status}`}>{experiment.status}</span>
         </div>
@@ -125,7 +143,7 @@ export default function ExperimentPage() {
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             {(statusActions[experiment.status] || []).map(a => (
               <button key={a.status} className={`btn ${a.cls} btn-sm`}
-                onClick={() => handleStatusChange(a.status)} disabled={actionLoading !== null}>
+                onClick={() => handleStatusChange(a.status)} disabled={actionLoading !== null || (experiment.status === 'draft' && !readyToStart)}>
                 {actionLoading === a.status ? <span className="spinner" /> : a.label}
               </button>
             ))}
@@ -135,57 +153,28 @@ export default function ExperimentPage() {
 
       {error && <div className="error-msg">{error} <span onClick={() => setError('')} style={{ cursor: 'pointer', float: 'right', fontWeight: 600 }}>✕</span></div>}
 
-      {/* ---- Traffic Allocation Bar ---- */}
-      {variants.length > 0 && <TrafficBar variants={variants} />}
-
-      {/* ---- Metrics Panel ---- */}
-      {['running', 'paused', 'ended'].includes(experiment.status) && (
-        <MetricsPanel variants={variants} metrics={metrics} />
-      )}
-
-      {/* ---- Simulator (running + admin only) ---- */}
-      {isRunning && isAdmin && (
-        <SimulatorPanel experimentId={experimentId} variants={variants} onSimulated={fetchData} />
-      )}
-
-      {/* ---- Optimization Section (running + admin only) ---- */}
-      {isRunning && isAdmin && (
-        <div className="section">
-          <div className="section-label">Bayesian Optimization</div>
-          <div className="card" style={{ padding: 20 }}>
-            <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginBottom: 16 }}>
-              Run Thompson Sampling to recalculate optimal traffic allocation based on observed conversion data.
-              The algorithm draws 10,000 Monte Carlo samples from each variant's Beta distribution and shifts traffic toward the winner.
-            </p>
-            <button id="optimize-btn" className="btn btn-primary" onClick={handleOptimize} disabled={optimizing || !hasData}
-              style={{ width: '100%', justifyContent: 'center' }}>
-              {optimizing
-                ? <><span className="spinner" /> Running Thompson Sampling...</>
-                : !hasData
-                  ? 'Simulate traffic first to generate data'
-                  : 'Optimize Traffic Allocation'}
-            </button>
-          </div>
-
-          {optimizeResult && (
-            <OptimizationResult
-              beforeWeights={beforeWeights}
-              afterWeights={optimizeResult.updated_weights || []}
-              variants={variants}
-            />
-          )}
-        </div>
-      )}
-
-      {/* ---- Assignment Tester (running only) ---- */}
-      {isRunning && <AssignmentTester experimentId={experimentId} variants={variants} />}
-
+      <nav className="workflow-nav" aria-label="Experiment workflow">
+        {[['setup','Define'],['connect','Connect'],['demo','Sandbox'],['results','Review results']].map(([value,label],i) => <button key={value} aria-current={tab === value ? 'step' : undefined} className={tab === value ? 'active' : ''} onClick={() => go(value)}><span>{i+1}</span>{label}</button>)}
+      </nav>
+      <button className="text-button" onClick={() => go('examples')}>Examples · optional UI previews</button>
+      {tab === 'connect' && <ExperimentIntegration experiment={experiment} variants={variants} liveMetrics={liveMetrics} />}
+      <div hidden={tab !== 'demo'}><IntegrationSandbox key={experiment.id} experiment={experiment} variants={variants} isAdmin={isAdmin} onChanged={fetchData} onResults={() => go('results','demo')} /></div>
+      {tab === 'examples' && <DemoStorefront experiment={experiment} variants={variants} isAdmin={isAdmin} onChanged={fetchData} onResults={() => go('results','demo')} />}
+      {tab === 'results' && <>
+        {loadedSource !== source ? <div className="empty-state" role="status">Loading {source} results…</div> : <ExperimentResults key={`${experiment.id}-${source}`} experiment={experiment} metrics={metrics} source={source} onSource={value => go('results',value)} onRefresh={fetchData} onConnect={() => go('connect')} onDemo={() => go('demo')} onChanged={fetchData} isAdmin={isAdmin} />}
+        {experiment.mode === 'adaptive' && isAdmin && isRunning && source === 'live' && <details className="advanced-options card"><summary>Advanced: update live traffic allocation</summary><p>Thompson Sampling uses only live visitor outcomes. Updating weights may reassign returning visitors. It is not a winner declaration.</p><button className="btn btn-primary" disabled={optimizing || !hasData} onClick={handleOptimize}>{optimizing ? 'Updating…' : hasData ? 'Recalculate live allocation' : 'Waiting for live outcomes'}</button>{optimizeResult && <OptimizationResult beforeWeights={beforeWeights} afterWeights={optimizeResult.updated_weights || []} variants={variants} />}</details>}
+      </>}
+      {tab === 'setup' && <>
+        <div className="section-heading"><div><div className="eyebrow">DEFINE THE COMPARISON</div><h2>One change. One measurable outcome.</h2><p>{experiment.hypothesis || 'This older experiment has no recorded hypothesis.'}</p></div></div>
+        <div className="setup-notice"><strong>{experiment.status === 'draft' ? readyToStart ? 'Ready to connect and try' : 'Complete your allocation' : 'Experiment configuration is locked'}</strong><p>{variants.length} variants · {totalWeight}% allocated · Goal: {experiment.goal}. Starting requires at least two variants, one control, and exactly 100% allocation.</p></div>
+        <div className="card"><h3>Conversion definition</h3><p>{experiment.conversion_definition || 'No detailed definition supplied for this older experiment. Confirm the success condition before integrating.'}</p></div>
+        {variants.length > 0 && <TrafficBar variants={variants} />}
       {/* ---- Variants Section ---- */}
       <div className="section">
         <div className="section-title">
           Variants ({variants.length})
           {isAdmin && experiment.status === 'draft' && (
-            <button className="btn btn-primary btn-sm" onClick={() => setShowAddVariant(!showAddVariant)}>
+            <button className="btn btn-primary btn-sm" onClick={() => { setEditingId(null); setVariantForm({ name: '', weight: '', is_control: false, description: '', implementation_key: '' }); setShowAddVariant(true); }}>
               + Add Variant
             </button>
           )}
@@ -195,20 +184,23 @@ export default function ExperimentPage() {
           <form onSubmit={handleAddVariant} style={{ marginBottom: 16 }}>
             <div className="card" style={{ display: 'flex', gap: 12, alignItems: 'flex-end', flexWrap: 'wrap' }}>
               <div className="form-group" style={{ flex: 2, marginBottom: 0 }}>
-                <label className="form-label">Name</label>
-                <input className="form-input" value={variantForm.name} placeholder="e.g. Control (Blue)"
+                <label className="form-label" htmlFor="variant-name">Name</label>
+                <input id="variant-name" className="form-input" value={variantForm.name} placeholder="e.g. Control (Blue)"
                   onChange={e => setVariantForm({ ...variantForm, name: e.target.value })} required />
               </div>
+              <label className="field-label">Experience description<textarea className="form-input" maxLength={2000} value={variantForm.description} onChange={e => setVariantForm({...variantForm,description:e.target.value})} /></label>
+              <label className="field-label">Developer mapping key<input className="form-input" maxLength={120} pattern="[a-zA-Z0-9_-]*" value={variantForm.implementation_key} onChange={e => setVariantForm({...variantForm,implementation_key:e.target.value})} /></label>
               <div className="form-group" style={{ flex: 1, marginBottom: 0 }}>
-                <label className="form-label">Weight (%)</label>
-                <input className="form-input" type="number" min="0" max="100" value={variantForm.weight}
+                <label className="form-label" htmlFor="variant-weight">Weight (%)</label>
+                <input id="variant-weight" className="form-input" type="number" min="0" max="100" value={variantForm.weight}
                   onChange={e => setVariantForm({ ...variantForm, weight: e.target.value })} required />
               </div>
               <label style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
                 <input type="checkbox" checked={variantForm.is_control}
                   onChange={e => setVariantForm({ ...variantForm, is_control: e.target.checked })} /> Control
               </label>
-              <button type="submit" className="btn btn-success btn-sm">Add</button>
+              <button type="submit" className="btn btn-success btn-sm" disabled={savingVariant}>{savingVariant ? 'Saving…' : editingId ? 'Save changes' : 'Add'}</button>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowAddVariant(false)}>Cancel</button>
             </div>
           </form>
         )}
@@ -217,18 +209,28 @@ export default function ExperimentPage() {
           <div key={v.id} className="variant-row">
             <div className="variant-name">
               {v.name}
+              <p className="text-muted">{v.description}</p><code>{v.implementation_key || `variant_${v.id}`}</code>
               {v.is_control && <span className="variant-control-tag">CONTROL</span>}
             </div>
             <div className="variant-weight">{v.weight}%</div>
+            {isAdmin && experiment.status === 'draft' && <div className="variant-actions">
+              <button className="btn btn-secondary btn-sm" onClick={() => { setEditingId(v.id); setVariantForm({ name: v.name, weight: v.weight, is_control: v.is_control, description: v.description || '', implementation_key: v.implementation_key || '' }); setShowAddVariant(true); }}>Edit</button>
+              <button className="btn btn-danger btn-sm" onClick={async () => {
+                if (!window.confirm(`Remove ${v.name}?`)) return;
+                try { await deleteVariant(v.id); await fetchData(); } catch (err) { setError(err.message); }
+              }}>Remove</button>
+            </div>}
           </div>
         ))}
 
         {variants.length === 0 && (
           <div className="empty-state" style={{ padding: 30 }}>
-            <p>No variants. Add at least 2 variants to run this experiment.</p>
+            <p>No variants yet. Add a control and a treatment, allocating 100% between them.</p>
           </div>
         )}
       </div>
+      <div className="wizard-actions"><button className="btn btn-secondary" onClick={() => go('demo')}>Open sandbox</button><button className="btn btn-primary" onClick={() => go('connect')}>Connect your website →</button></div>
+      </>}
     </div>
   );
 }

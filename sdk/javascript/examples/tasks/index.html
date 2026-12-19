@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Daylist · My tasks</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f6ee;color:#21392f;font:16px/1.5 system-ui,sans-serif}
+main{width:min(610px,92vw);margin:clamp(32px,10vh,108px) auto}header,form,.choices,li{display:flex;align-items:center;gap:10px}
+header{font-weight:800;letter-spacing:-.5px;font-size:21px}header span{background:#264c39;color:#dffa9e;border-radius:10px;padding:1px 9px;font-size:22px}
+h1{font:normal clamp(40px,7vw,58px)/1.1 Georgia,serif;letter-spacing:-2px;margin:44px 0 20px}
+section{background:white;border:1px solid #dce3d8;border-radius:20px;padding:clamp(16px,4vw,28px);box-shadow:0 6px 20px #243d2410}
+input,button{font:inherit;border:1px solid #cbd6ca;padding:12px 16px;border-radius:12px}input{flex:1;min-width:0;width:100%}
+button{background:#264c39;color:white;font-weight:600;cursor:pointer;border-color:transparent}button:hover{background:#376b50}
+:focus-visible{outline:3px solid #73a486;outline-offset:3px}p{margin:0 0 12px}.choices{flex-wrap:wrap;margin:0 0 18px}
+.choices button{font-size:14px;color:#264c39;background:#ecf5de;padding:8px 12px}.choices button:hover{background:#d9edbf}
+ul{list-style:none;margin:16px 0 0;padding:0}li{padding:14px 4px;border-top:1px solid #e1e6dc;overflow-wrap:anywhere}
+li:before{content:'';width:12px;height:12px;flex:none;border-radius:50%;background:#bada83}footer{margin-top:20px;color:#65776b;font-size:14px}
+#notice:not(:empty){margin-top:12px;color:#9b3718}button:disabled{opacity:.65}@media(max-width:430px){form{align-items:stretch;flex-direction:column}}
+</style>
+<main>
+  <header><span aria-hidden="true">✓</span> Daylist</header>
+  <h1>What’s on your list?</h1>
+  <section>
+    <div id="suggestions" hidden>
+      <p>Pick a starting point or write your own.</p>
+      <div class="choices">
+        <button>Plan the week</button><button>Review a draft</button><button>Take a walk</button>
+      </div>
+    </div>
+    <form>
+      <input id="task" aria-label="New task" placeholder="Write a task…" maxlength="120" required autocomplete="off">
+      <button type="submit">Add task</button>
+    </form>
+    <div id="notice" role="status"></div>
+    <ul aria-live="polite"></ul>
+  </section>
+  <footer>Local demo · Tasks stay in this browser session until the server restarts.</footer>
+</main>
+<script type="module">
+import { createBrowserClient } from '/browser.mjs';
+const client = createBrowserClient();
+const id = __EXPERIMENT_ID__;
+const form = document.querySelector('form');
+const input = document.querySelector('#task');
+const notice = document.querySelector('#notice');
+const choices = document.querySelector('#suggestions');
+const list = document.querySelector('ul');
+function showTasks(tasks) {
+  list.replaceChildren(...tasks.map(title => {
+    const li = document.createElement('li');
+    li.textContent = title;
+    return li;
+  }));
+  if (tasks.length) choices.hidden = true;
+}
+choices.addEventListener('click', e => {
+  if (e.target.tagName === 'BUTTON') {
+    input.value = e.target.textContent;
+    input.focus();
+  }
+});
+let saving = false;
+let recording;
+form.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (saving) return;
+  const title = input.value.trim();
+  if (!title) { notice.textContent = 'Enter a task first.'; return; }
+  saving = true;
+  form.querySelector('button').disabled = true;
+  try {
+    // Finish an in-flight display acknowledgement before saving the first task.
+    await recording;
+    const res = await fetch('/tasks', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({title}) });
+    if (!res.ok) throw new Error();
+    showTasks(await res.json());
+    input.value = '';
+    notice.textContent = '';
+    input.focus();
+  } catch { notice.textContent = 'Could not save this task. Check your connection.'; }
+  finally { saving = false; form.querySelector('button').disabled = false; }
+});
+try {
+  const tasks = await (await fetch('/tasks')).json();
+  if (!saving) showTasks(tasks);
+  if (!tasks.length) {
+    const variant = await client.assign(id);
+    if (!saving && !list.children.length && ['blank_list', 'guided_list'].includes(variant.key)) {
+      choices.hidden = variant.key !== 'guided_list';
+      let visible = false;
+      const observe = () => {
+        if (!visible || document.hidden || saving || list.children.length || recording) return;
+        observer.disconnect();
+        document.removeEventListener('visibilitychange', observe);
+        recording = client.expose(variant).catch(() => {});
+      };
+      const observer = new IntersectionObserver(([entry]) => {
+        visible = entry.intersectionRatio >= .5;
+        observe();
+      }, {threshold:.5});
+      document.addEventListener('visibilitychange', observe);
+      observer.observe(document.querySelector('section'));
+    }
+  }
+} catch { /* The default form stays usable without tracking. */ }
+</script>
+</html>

@@ -12,8 +12,15 @@ const experimentService = require('./experiment.service');
 async function updateVariantWeights(experimentId, weightsDict) {
     // 1. Verify experiment exists and is running
     const experiment = await experimentService.findById(experimentId);
-    if (experiment.status !== 'running') {
+    if (experiment.status !== 'running' || experiment.mode !== 'adaptive') {
         const error = new Error('Can only optimize weights for running experiments');
+        error.status = 400;
+        throw error;
+    }
+
+    if (!weightsDict || Array.isArray(weightsDict) || typeof weightsDict !== 'object' ||
+        Object.values(weightsDict).some(w => !Number.isInteger(w) || w < 0 || w > 100)) {
+        const error = new Error('Weights must be integers between 0 and 100');
         error.status = 400;
         throw error;
     }
@@ -30,6 +37,13 @@ async function updateVariantWeights(experimentId, weightsDict) {
     const client = await db.pool.connect();
     try {
         await client.query('BEGIN');
+        const locked = await client.query('SELECT status, mode FROM experiments WHERE id = $1 FOR UPDATE', [experimentId]);
+        if (locked.rows[0]?.status !== 'running' || locked.rows[0]?.mode !== 'adaptive') throw new Error('Experiment is no longer running');
+        const variants = await client.query('SELECT id FROM variants WHERE experiment_id = $1 FOR UPDATE', [experimentId]);
+        if (variants.rows.length !== Object.keys(weightsDict).length ||
+            variants.rows.some(v => !Object.hasOwn(weightsDict, String(v.id)))) {
+            throw new Error('Provide weights for every variant in the experiment');
+        }
         
         for (const [variantId, weight] of Object.entries(weightsDict)) {
             // Check that variant actually belongs to this experiment

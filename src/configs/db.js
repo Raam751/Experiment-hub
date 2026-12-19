@@ -1,13 +1,13 @@
 const { Pool } = require('pg');
 const logger = require('./logger');
 
-const dbUrl = process.env.DATABASE_URL || '';
-const isLocal = dbUrl.includes('localhost') || dbUrl.includes('127.0.0.1');
-const needsSSL = !isLocal && dbUrl.length > 0;
+// Docker and local PostgreSQL do not enable TLS by default. Cloud providers
+// can opt in explicitly; URL sslmode parameters are also honored by pg.
+const needsSSL = process.env.DATABASE_SSL === 'true';
 
 const pool = new Pool({
     connectionString: process.env.DATABASE_URL,
-    ssl: needsSSL ? { rejectUnauthorized: false } : false,
+    ssl: needsSSL ? { rejectUnauthorized: process.env.DATABASE_SSL_REJECT_UNAUTHORIZED !== 'false' } : false,
     max: needsSSL ? 5 : 10,
     idleTimeoutMillis: 30000,
     connectionTimeoutMillis: 10000,

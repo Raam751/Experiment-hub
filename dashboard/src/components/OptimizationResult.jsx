@@ -1,3 +1,4 @@
+import PropTypes from 'prop-types';
 export default function OptimizationResult({ beforeWeights, afterWeights, variants }) {
   if (!afterWeights || afterWeights.length === 0) return null;
 
@@ -51,3 +52,9 @@ export default function OptimizationResult({ beforeWeights, afterWeights, varian
     </div>
   );
 }
+
+OptimizationResult.propTypes = {
+  beforeWeights: PropTypes.arrayOf(PropTypes.object).isRequired,
+  afterWeights: PropTypes.arrayOf(PropTypes.object).isRequired,
+  variants: PropTypes.arrayOf(PropTypes.object).isRequired,
+};

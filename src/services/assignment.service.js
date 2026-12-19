@@ -17,7 +17,8 @@ const cacheService = require('./cache.service');
  *   Buckets 50-79 → variant B (weight 30)
  *   Buckets 80-99 → variant C (weight 20)
  * 
- * This is deterministic: same user + same experiment = same variant, always.
+ * This is deterministic: same user + same experiment + unchanged weights = same variant.
+ * Optimizing weights can reassign returning users; assignments are not sticky.
  * No database writes needed for assignment.
  */
 function hashToBucket(experimentId, userId) {
@@ -85,7 +86,8 @@ async function assignUser(experimentId, userId) {
         variant: {
             id: assignedVariant.id,
             name: assignedVariant.name,
-            is_control: assignedVariant.is_control
+            is_control: assignedVariant.is_control,
+            implementation_key: assignedVariant.implementation_key || `variant_${assignedVariant.id}`
         },
         bucket // include for debugging/transparency
     };

@@ -1,13 +1,24 @@
 const db = require('../configs/db');
 
-async function create(name, description, createdBy) {
-    const result = await db.query(
-        `INSERT INTO experiments (name, description, created_by)
-         VALUES ($1, $2, $3)
-         RETURNING *`,
-        [name, description, createdBy]
-    );
-    return result.rows[0];
+async function create(name, description, createdBy, { hypothesis, goal, mode, demo_template = 'generic', conversion_definition = '', variants }) {
+    const client = await db.pool.connect();
+    try {
+        await client.query('BEGIN');
+        const result = await client.query(
+            `INSERT INTO experiments (name, description, created_by, hypothesis, goal, mode, demo_template, conversion_definition)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,
+            [name, description, createdBy, hypothesis, goal, mode, demo_template, conversion_definition]);
+        for (const variant of variants) {
+            await client.query(`INSERT INTO variants (experiment_id,name,weight,is_control,description,implementation_key)
+                VALUES ($1,$2,$3,$4,$5,$6)`, [result.rows[0].id, variant.name, variant.weight, variant.is_control, variant.description || '', variant.implementation_key || '']);
+        }
+        await client.query('COMMIT');
+        return result.rows[0];
+    } catch (error) {
+        await client.query('ROLLBACK');
+        if (error.code === '23505') { error.message = 'An experiment with this name already exists'; error.status = 409; }
+        throw error;
+    } finally { client.release(); }
 }
 
 async function findAll({ status, limit = 20, offset = 0 }) {
@@ -62,11 +73,16 @@ async function updateStatus(id, status) {
 }
 
 async function remove(id) {
-    const result = await db.query(
-        'DELETE FROM experiments WHERE id = $1 RETURNING *',
-        [id]
-    );
-    return result.rows[0];
+    const client = await db.pool.connect();
+    try {
+        await client.query('BEGIN');
+        const locked = await client.query('SELECT status FROM experiments WHERE id=$1 FOR UPDATE', [id]);
+        if (locked.rows[0]?.status !== 'draft') { const error = new Error('Only drafts can be deleted'); error.status=400; throw error; }
+        await client.query("DELETE FROM events WHERE experiment_id=$1 AND source='demo'", [id]);
+        const result = await client.query('DELETE FROM experiments WHERE id=$1 RETURNING *', [id]);
+        await client.query('COMMIT'); return result.rows[0];
+    } catch(error) { await client.query('ROLLBACK'); throw error; }
+    finally { client.release(); }
 }
 
 async function getStats() {
@@ -77,8 +93,8 @@ async function getStats() {
             COUNT(*) FILTER (WHERE status = 'draft')::int AS draft,
             COUNT(*) FILTER (WHERE status = 'paused')::int AS paused,
             COUNT(*) FILTER (WHERE status = 'ended')::int AS ended,
-            COALESCE((SELECT COUNT(*)::int FROM events), 0) AS total_events,
-            COALESCE((SELECT COUNT(DISTINCT user_id)::int FROM events), 0) AS unique_users
+            COALESCE((SELECT COUNT(*)::int FROM events WHERE source = 'live'), 0) AS total_events,
+            COALESCE((SELECT COUNT(DISTINCT user_id)::int FROM events WHERE source = 'live'), 0) AS unique_users
         FROM experiments
     `);
     return result.rows[0];

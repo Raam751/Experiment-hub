@@ -1,0 +1,13 @@
+// Illustrative starting points, not case studies or promised uplifts.
+export const experimentTemplates = [
+  ['Checkout form', 'Reducing optional fields will increase successful payments.', 'Payment completed', 'Record only after the payment provider confirms a successful payment; exclude failures and button clicks.', 'Full checkout form', 'Shorter checkout form', 'Collect email and mobile number.', 'Collect mobile number; remove optional email.', 'checkout_full', 'checkout_short'],
+  ['CTA copy', 'Benefit-focused copy will increase completed purchases.', 'Purchase completed', 'Record after the order is successfully confirmed, not on a CTA click.', 'Descriptive CTA', 'Benefit-focused CTA', 'Keep the current action wording.', 'Describe the benefit of taking the action.', 'cta_current', 'cta_benefit'],
+  ['Navigation menu', 'A more visible collection link will increase collection visits.', 'Collection opened', 'Record when the target collection page loads after exposure; not on unrelated navigation.', 'Current navigation', 'Prominent collection link', 'Keep the collection link in its existing position.', 'Move the collection link to a more prominent position.', 'nav_current', 'nav_prominent'],
+  ['Mini cart', 'A clearer mini cart will increase completed purchases.', 'Purchase completed', 'Record after a confirmed order. This binary metric does not measure quantity purchased.', 'Current mini cart', 'Redesigned mini cart', 'Keep the existing cart summary.', 'Show a clearer item summary and checkout path.', 'cart_current', 'cart_redesign'],
+  ['Media thumbnail', 'An alternative thumbnail will increase playback starts.', 'Playback started', 'Record when playback actually begins for the assigned title, not just when its thumbnail is clicked.', 'Current thumbnail', 'Alternative thumbnail', 'Use the current artwork.', 'Use the candidate artwork for the same title.', 'art_current', 'art_alternative'],
+  ['Message campaign', 'A different subject line will increase landing-page visits.', 'Landing page visited', 'Record a tracked landing-page visit attributable to the assigned message. Delivery alone is not exposure to content.', 'Current subject', 'Alternative subject', 'Send the current subject line to assigned subscribers.', 'Change only the subject line for assigned subscribers.', 'subject_current', 'subject_alternative'],
+];
+export function templateSetup(row) {
+  const [name,hypothesis,goal,conversion_definition,control,treatment,control_description,treatment_description,control_key,treatment_key]=row;
+  return {name,hypothesis,goal,conversion_definition,control,treatment,control_description,treatment_description,control_key,treatment_key};
+}

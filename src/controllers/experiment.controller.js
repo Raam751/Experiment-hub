@@ -4,7 +4,7 @@ async function create(req, res) {
     const { name, description } = req.body;
     const createdBy = req.user.id; // from auth middleware
 
-    const experiment = await experimentService.create(name, description, createdBy);
+    const experiment = await experimentService.create(name, description, createdBy, req.body);
     res.status(201).json(experiment);
 }
 

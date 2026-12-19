@@ -13,7 +13,21 @@ async function ensureDraftExperiment(experimentId) {
     return experiment;
 }
 
-async function create(experimentId, name, weight, isControl) {
+function validateVariant({ name, weight, isControl, description, implementation_key }) {
+    const invalid = (name !== undefined && (typeof name !== 'string' || !name.trim()))
+        || (weight !== undefined && (!Number.isInteger(weight) || weight < 0 || weight > 100))
+        || (isControl !== undefined && typeof isControl !== 'boolean')
+        || (description !== undefined && (typeof description !== 'string' || description.length > 2000))
+        || (implementation_key !== undefined && (typeof implementation_key !== 'string' || !/^[a-zA-Z0-9_-]{0,120}$/.test(implementation_key)));
+    if (invalid) {
+        const error = new Error('Use a non-empty name, an integer weight from 0 to 100, and a boolean control flag');
+        error.status = 400;
+        throw error;
+    }
+}
+
+async function create(experimentId, name, weight, isControl, metadata = {}) {
+    validateVariant({ name, weight, isControl, ...metadata });
     await ensureDraftExperiment(experimentId);
 
     // Validate that adding this weight won't exceed 100
@@ -27,7 +41,7 @@ async function create(experimentId, name, weight, isControl) {
         throw error;
     }
 
-    const variant = await variantRepository.create(experimentId, name, weight, isControl);
+    const variant = await variantRepository.create(experimentId, name, weight, isControl, metadata);
     await cacheService.invalidate(experimentId);
     return variant;
 }
@@ -49,6 +63,7 @@ async function findById(id) {
 }
 
 async function update(id, updates) {
+    validateVariant(updates);
     const variant = await findById(id); // throws 404
     await ensureDraftExperiment(variant.experiment_id);
 

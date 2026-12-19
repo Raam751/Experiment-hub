@@ -51,24 +51,24 @@ async function seed() {
         const events = [];
         for (let i = 0; i < 200; i++) {
             const variantId = i < 100 ? v1Id : v2Id;
-            events.push(`(${exp1Id}, ${variantId}, 'user_${i}', 'exposure')`);
+            events.push(`(${exp1Id}, ${variantId}, 'user_${i}', 'exposure', 'demo')`);
 
             // Blue converts at 8%, green at 15%
             const rate = variantId === v1Id ? 0.08 : 0.15;
             if (Math.random() < rate) {
-                events.push(`(${exp1Id}, ${variantId}, 'user_${i}', 'conversion')`);
+                events.push(`(${exp1Id}, ${variantId}, 'user_${i}', 'conversion', 'demo')`);
             }
         }
 
         if (events.length > 0) {
             await client.query(
-                `INSERT INTO events (experiment_id, variant_id, user_id, type) VALUES ${events.join(', ')}`
+                `INSERT INTO events (experiment_id, variant_id, user_id, type, source) VALUES ${events.join(', ')} ON CONFLICT DO NOTHING`
             );
         }
 
         // Pre-compute metrics for the running experiment
         await client.query(`
-            INSERT INTO metrics (experiment_id, variant_id, exposures, conversions, conversion_rate, last_computed_at)
+            INSERT INTO metrics (experiment_id, variant_id, exposures, conversions, conversion_rate, last_computed_at, source)
             SELECT
                 e.experiment_id, e.variant_id,
                 COUNT(e.id) FILTER (WHERE e.type = 'exposure'),
@@ -77,10 +77,10 @@ async function seed() {
                      ELSE CAST(COUNT(e.id) FILTER (WHERE e.type = 'conversion') AS DECIMAL)
                           / COUNT(e.id) FILTER (WHERE e.type = 'exposure')
                 END,
-                NOW()
-            FROM events e WHERE e.experiment_id = $1
+                NOW(), 'demo'
+            FROM events e WHERE e.experiment_id = $1 AND e.source = 'demo'
             GROUP BY e.experiment_id, e.variant_id
-            ON CONFLICT (experiment_id, variant_id) DO UPDATE SET
+            ON CONFLICT (experiment_id, variant_id, source) DO UPDATE SET
                 exposures = EXCLUDED.exposures,
                 conversions = EXCLUDED.conversions,
                 conversion_rate = EXCLUDED.conversion_rate,

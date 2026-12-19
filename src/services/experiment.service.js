@@ -3,14 +3,33 @@ const variantRepository = require('../repositories/variant.repository');
 const { canTransition, getAllowedTransitions } = require('../utils/stateMachine');
 const cacheService = require('./cache.service');
 
-async function create(name, description, createdBy) {
-    if (!name) {
+async function create(name, description, createdBy, options = {}) {
+    if (typeof name !== 'string' || !name.trim() || name.length > 255) {
         const error = new Error('Experiment name is required');
         error.status = 400;
         throw error;
     }
 
-    return await experimentRepository.create(name, description, createdBy);
+    const { hypothesis = description || '', goal = 'Goal completed', mode = 'fixed', demo_template = 'generic', conversion_definition = '',
+        variants = [{ name: 'Control', weight: 50, is_control: true }, { name: 'Treatment', weight: 50, is_control: false }] } = options;
+    if (typeof hypothesis !== 'string' || !hypothesis.trim() || hypothesis.length > 2000 ||
+        typeof goal !== 'string' || !goal.trim() || goal.length > 120 || !['fixed', 'adaptive'].includes(mode) || !['generic', 'checkout', 'homepage'].includes(demo_template) ||
+        !Array.isArray(variants) || variants.length !== 2 || variants.some(v => !v || typeof v.name !== 'string' || !v.name.trim() || v.name.length > 255) ||
+        variants[0].name.trim() === variants[1].name.trim()) {
+        const error = new Error('Provide a hypothesis, a conversion goal, a valid mode, and two different variant labels');
+        error.status = 400; throw error;
+    }
+    if (typeof conversion_definition !== 'string' || conversion_definition.length > 2000 || variants.some(v =>
+        (v.description !== undefined && (typeof v.description !== 'string' || v.description.length > 2000)) ||
+        (v.implementation_key !== undefined && (typeof v.implementation_key !== 'string' || !/^[a-zA-Z0-9_-]{0,120}$/.test(v.implementation_key))))) {
+        const error = new Error('Use a conversion definition and experience descriptions up to 2000 characters, and mapping keys containing letters, numbers, underscores or hyphens'); error.status=400; throw error;
+    }
+    if (variants[0].implementation_key && variants[0].implementation_key === variants[1].implementation_key) {
+        const error = new Error('Developer mapping keys must be different'); error.status=400; throw error;
+    }
+    // Guided setup always starts with a balanced allocation and one control.
+    const initial = variants.map((v, i) => ({ name: v.name.trim(), description: (v.description || '').trim(), implementation_key: v.implementation_key || '', weight: 50, is_control: i === 0 }));
+    return await experimentRepository.create(name.trim(), description, createdBy, { hypothesis: hypothesis.trim(), goal: goal.trim(), mode, demo_template, conversion_definition: conversion_definition.trim(), variants: initial });
 }
 
 async function findAll(filters) {
@@ -63,6 +82,9 @@ async function updateStatus(id, newStatus) {
             throw error;
         }
 
+        if (variants.filter(v => v.is_control).length !== 1) {
+            const error = new Error('Choose exactly one control variant before starting'); error.status=400; throw error;
+        }
         const weightSum = await variantRepository.getSumOfWeights(id);
         if (weightSum !== 100) {
             const error = new Error(

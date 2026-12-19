@@ -1,18 +1,18 @@
 const db = require('../configs/db');
 
-async function create(experimentId, name, weight, isControl = false) {
+async function create(experimentId, name, weight, isControl = false, { description = '', implementation_key = '' } = {}) {
     const result = await db.query(
-        `INSERT INTO variants (experiment_id, name, weight, is_control)
-         VALUES ($1, $2, $3, $4)
+        `INSERT INTO variants (experiment_id, name, weight, is_control, description, implementation_key)
+         VALUES ($1, $2, $3, $4, $5, $6)
          RETURNING *`,
-        [experimentId, name, weight, isControl]
+        [experimentId, name, weight, isControl, description, implementation_key]
     );
     return result.rows[0];
 }
 
 async function findByExperimentId(experimentId) {
     const result = await db.query(
-        'SELECT * FROM variants WHERE experiment_id = $1 ORDER BY created_at',
+        'SELECT * FROM variants WHERE experiment_id = $1 ORDER BY created_at, id',
         [experimentId]
     );
     return result.rows;
@@ -23,7 +23,7 @@ async function findById(id) {
     return result.rows[0];
 }
 
-async function update(id, { name, weight, isControl }) {
+async function update(id, { name, weight, isControl, description, implementation_key }) {
     const setClauses = [];
     const params = [];
 
@@ -38,6 +38,10 @@ async function update(id, { name, weight, isControl }) {
     if (isControl !== undefined) {
         params.push(isControl);
         setClauses.push(`is_control = $${params.length}`);
+    }
+
+    for (const [key,value] of Object.entries({ description, implementation_key })) {
+        if (value !== undefined) { params.push(value); setClauses.push(`${key} = $${params.length}`); }
     }
 
     if (setClauses.length === 0) {
@@ -56,9 +60,10 @@ async function update(id, { name, weight, isControl }) {
 
 async function remove(id) {
     const result = await db.query(
-        'DELETE FROM variants WHERE id = $1 RETURNING *',
+        `DELETE FROM variants WHERE id = $1 AND NOT EXISTS (SELECT 1 FROM events WHERE variant_id=$1) RETURNING *`,
         [id]
     );
+    if (!result.rows.length) { const error = new Error('This variant has recorded events and cannot be removed. Create a new experiment for a different setup.'); error.status = 400; throw error; }
     return result.rows[0];
 }
 

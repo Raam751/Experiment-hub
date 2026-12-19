@@ -1,21 +1,7 @@
 const fs = require('fs');
 const path = require('path');
-const { Pool } = require('pg');
 require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
-
-const dbUrl = process.env.DATABASE_URL || '';
-const isLocal = dbUrl.includes('localhost') || dbUrl.includes('127.0.0.1');
-const needsSSL = !isLocal && dbUrl.length > 0;
-
-const redacted = dbUrl.replace(/:([^@]+)@/, ':***@');
-console.log(`[migrate] DB URL: ${redacted || '(empty)'}`);
-console.log(`[migrate] SSL enabled: ${needsSSL}`);
-
-const pool = new Pool({
-    connectionString: process.env.DATABASE_URL,
-    ssl: needsSSL ? { rejectUnauthorized: false } : false,
-    connectionTimeoutMillis: 15000,
-});
+const { pool } = require('../configs/db');
 
 async function ensureMigrationsTable(client) {
     await client.query(`
@@ -59,9 +45,10 @@ async function runMigrations() {
     try {
         client = await connectWithRetry();
     } catch (err) {
-        console.error(`\n[migrate] WARNING: Could not connect to database. Skipping migrations.`);
-        console.error(`[migrate] The server will start, but tables may not exist yet.\n`);
+        console.error(`\n[migrate] ERROR: Could not connect to database. Migrations failed.`);
+        console.error(`[migrate] Check database connectivity before starting the server.\n`);
         await pool.end().catch(() => {});
+        process.exitCode = 1;
         return;
     }
 

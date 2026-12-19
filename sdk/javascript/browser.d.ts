@@ -1,0 +1,11 @@
+import type { BrowserAssignment, Receipt } from './index.cjs';
+export type { BrowserAssignment, Receipt };
+export interface BrowserOptions {
+  endpoint?: string;
+  timeoutMs?: number;
+  fetch?: typeof globalThis.fetch;
+}
+export function createBrowserClient(options?: BrowserOptions): {
+  assign(experimentId: number): Promise<BrowserAssignment>;
+  expose(assignment: BrowserAssignment): Promise<Receipt>;
+};

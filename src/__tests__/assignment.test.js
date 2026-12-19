@@ -80,3 +80,19 @@ describe('Deterministic Assignment', () => {
         });
     });
 });
+
+describe('Runtime experience mapping', () => {
+    afterEach(() => jest.restoreAllMocks());
+    test.each([['lesson_visual', 'lesson_visual'], ['', 'variant_7']])(
+        'returns the configured key or a stable fallback for "%s"', async (key, expected) => {
+            const cache = require('../services/cache.service');
+            jest.spyOn(cache, 'getExperimentConfig').mockResolvedValue({
+                experiment: { id: 3, name: 'Lesson', status: 'running' },
+                variants: [{ id: 7, name: 'Cards', weight: 100, is_control: true, implementation_key: key }]
+            });
+            const { assignUser } = require('../services/assignment.service');
+            const result = await assignUser(3, 'learner');
+            expect(result.variant).toMatchObject({ id: 7, implementation_key: expected });
+        }
+    );
+});

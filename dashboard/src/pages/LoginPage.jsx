@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
 import { login, register, setToken, isLoggedIn } from '../api';
 
 export default function LoginPage() {
@@ -11,8 +11,7 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
 
   if (isLoggedIn()) {
-    navigate('/', { replace: true });
-    return null;
+    return <Navigate to="/workspace" replace />;
   }
 
   const handleSubmit = async (e) => {
@@ -25,7 +24,7 @@ export default function LoginPage() {
       }
       const data = await login(email, password);
       setToken(data.token);
-      navigate('/', { replace: true });
+      navigate('/workspace', { replace: true });
     } catch (err) {
       setError(err.message);
     } finally {
@@ -36,17 +35,17 @@ export default function LoginPage() {
   return (
     <div className="login-page">
       <div className="login-card">
-        <h1 className="login-title">⚡ ExperimentHub</h1>
-        <p className="login-subtitle">Feature Flag & A/B Testing Platform</p>
+        <h1 className="login-title">ExperimentHub</h1>
+        <p className="login-subtitle">Make your next product decision with evidence.</p>
         {error && <div className="error-msg">{error}</div>}
         <form onSubmit={handleSubmit}>
           <div className="form-group">
-            <label className="form-label">Email</label>
+            <label className="form-label" htmlFor="login-email">Email</label>
             <input id="login-email" className="form-input" type="email" value={email}
-              onChange={e => setEmail(e.target.value)} placeholder="admin@experiment.io" required />
+              onChange={e => setEmail(e.target.value)} placeholder="you@example.com" required />
           </div>
           <div className="form-group">
-            <label className="form-label">Password</label>
+            <label className="form-label" htmlFor="login-password">Password</label>
             <input id="login-password" className="form-input" type="password" value={password}
               onChange={e => setPassword(e.target.value)} placeholder="••••••••" required />
           </div>
@@ -55,13 +54,14 @@ export default function LoginPage() {
             {loading ? <span className="spinner" /> : isRegister ? 'Create Account' : 'Sign In'}
           </button>
         </form>
-        <p style={{ textAlign: 'center', marginTop: 16, color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+        {import.meta.env.VITE_DISABLE_REGISTRATION !== 'true' && <p style={{ textAlign: 'center', marginTop: 16, color: 'var(--text-muted)', fontSize: '0.85rem' }}>
           {isRegister ? 'Already have an account?' : "Don't have an account?"}{' '}
-          <span onClick={() => { setIsRegister(!isRegister); setError(''); }}
+          <button type="button" className="text-button" onClick={() => { setIsRegister(!isRegister); setError(''); }}
             style={{ color: 'var(--accent)', cursor: 'pointer', fontWeight: 600 }}>
             {isRegister ? 'Sign In' : 'Register'}
-          </span>
-        </p>
+          </button>
+        </p>}
+        {isRegister && <p className="text-muted">New accounts have viewer access. An administrator must grant editing access.</p>}
       </div>
     </div>
   );

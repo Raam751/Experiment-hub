@@ -21,7 +21,9 @@ const registerLimiter = rateLimit({
     legacyHeaders: false,
 });
 
-router.post('/register', registerLimiter, authController.register);
+if (process.env.DISABLE_REGISTRATION !== 'true') {
+    router.post('/register', registerLimiter, authController.register);
+}
 router.post('/login', loginLimiter, authController.login);
 router.post('/promote', authenticate, authorize('admin'), authController.promote);
 

@@ -1,19 +1,33 @@
 const metricsService = require('./metrics.service');
+const experimentService = require('./experiment.service');
 
 // Node 18 natively supports global fetch()
 
 async function triggerOptimization(experimentId) {
+    const experiment = await experimentService.findById(experimentId);
+    if (experiment.mode !== 'adaptive' || experiment.status !== 'running') {
+        const error = new Error('Optimization is only available for running adaptive experiments. Fixed A/B allocations never change.');
+        error.status = 400; throw error;
+    }
     // 1. Get the absolute latest, freshly computed metrics
     const metrics = await metricsService.computeAndGetMetrics(experimentId);
     
-    if (metrics.length === 0) {
-        const error = new Error('No event data found. Simulate traffic first to generate exposure and conversion data before optimizing.');
+    if (metrics.length === 0 || metrics.every(m => Number(m.exposures) === 0)) {
+        const error = new Error('No live event data found. Connect your site and collect live traffic before optimizing. Demo traffic is excluded.');
         error.status = 400;
         throw error;
     }
 
     if (metrics.length < 2) {
         const error = new Error('Need event data for at least 2 variants to optimize. Make sure all variants have received traffic.');
+        error.status = 400;
+        throw error;
+    }
+
+    if (metrics.some(m => !Number.isSafeInteger(Number(m.exposures)) ||
+        !Number.isSafeInteger(Number(m.conversions)) || Number(m.exposures) < 0 ||
+        Number(m.conversions) < 0 || Number(m.conversions) > Number(m.exposures))) {
+        const error = new Error('Invalid conversion data: conversions must be between zero and exposures. Check duplicate or unmatched events before optimizing.');
         error.status = 400;
         throw error;
     }
@@ -39,7 +53,8 @@ async function triggerOptimization(experimentId) {
                 'Content-Type': 'application/json',
                 'X-API-Key': banditApiKey
             },
-            body: JSON.stringify(payload)
+            body: JSON.stringify(payload),
+            signal: AbortSignal.timeout(20000)
         });
 
         if (!response.ok) {

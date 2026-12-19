@@ -6,7 +6,20 @@ const redis = require('./configs/redis');
 
 const PORT = process.env.PORT || 3000;
 
-const server = app.listen(PORT, () => {
+// The Render image serves both the SPA and the API from a single origin.
+let handler = app;
+if (process.env.DASHBOARD_DIST) {
+    const express = require('express');
+    const path = require('path');
+    const dist = path.resolve(process.env.DASHBOARD_DIST);
+    handler = express();
+    handler.disable('x-powered-by');
+    handler.use('/api', app);
+    handler.use(express.static(dist));
+    handler.get('*', (req, res) => res.sendFile(path.join(dist, 'index.html')));
+}
+
+const server = handler.listen(PORT, () => {
     logger.info(`Server running on port ${PORT}`);
 });
 

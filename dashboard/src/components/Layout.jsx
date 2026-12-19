@@ -1,6 +1,6 @@
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { clearToken } from '../api';
-import { useUser } from '../contexts/UserContext';
+import { useUser } from '../contexts/userHooks';
 
 export default function Layout() {
   const navigate = useNavigate();
@@ -13,9 +13,8 @@ export default function Layout() {
   };
 
   const navLinks = [
-    { path: '/', label: 'Experiments' },
-    { path: '/integration', label: 'Integration' },
-    { path: '/architecture', label: 'Architecture' },
+    { path: '/workspace', label: 'Experiments' },
+    { path: '/integration', label: 'API guide' },
   ];
 
   return (

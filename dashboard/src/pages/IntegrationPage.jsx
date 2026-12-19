@@ -1,7 +1,9 @@
+import SDKSetup from '../components/SDKSetup';
+import PropTypes from 'prop-types';
 import { useState } from 'react';
-import { getStoredUser } from '../api';
+import { API_BASE as API_PATH } from '../api';
+const API_BASE = new URL(API_PATH, window.location.origin).href.replace(/\/$/, '');
 
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
 const COLORS = ['#0d7377', '#16a34a', '#2563eb', '#ca8a04', '#dc2626', '#2196aa'];
 
@@ -55,7 +57,6 @@ function EndpointCard({ method, path, description, body, response, children }) {
 function TryItPanel() {
   const [experimentId, setExperimentId] = useState('');
   const [userId, setUserId] = useState('user-' + Math.random().toString(36).slice(2, 8));
-  const [apiKey, setApiKey] = useState('');
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -66,7 +67,6 @@ function TryItPanel() {
     setResult(null);
     try {
       const headers = { 'Content-Type': 'application/json' };
-      if (apiKey) headers['X-API-Key'] = apiKey;
       const res = await fetch(`${API_BASE}/experiments/${experimentId}/assign`, {
         method: 'POST',
         headers,
@@ -86,9 +86,9 @@ function TryItPanel() {
     <div className="card" style={{ padding: 24 }}>
       <h3 style={{ fontSize: '1rem', fontWeight: 700, marginBottom: 16 }}>Live API Playground</h3>
       <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: 20 }}>
-        Call the assignment endpoint directly. Try different user IDs -- the same user always gets the same variant (deterministic hashing).
+        For local APIs without a runtime key. For protected APIs, use the server SDK. Reusing the same visitor ID gives the same assignment while weights stay fixed.
       </p>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr auto', gap: 12, alignItems: 'end' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr auto', gap: 12, alignItems: 'end' }}>
         <div className="form-group" style={{ marginBottom: 0 }}>
           <label className="form-label">Experiment ID</label>
           <input className="form-input" value={experimentId} onChange={e => setExperimentId(e.target.value)} placeholder="e.g. 1" />
@@ -96,10 +96,6 @@ function TryItPanel() {
         <div className="form-group" style={{ marginBottom: 0 }}>
           <label className="form-label">User ID</label>
           <input className="form-input" value={userId} onChange={e => setUserId(e.target.value)} placeholder="e.g. user-abc123" />
-        </div>
-        <div className="form-group" style={{ marginBottom: 0 }}>
-          <label className="form-label">API Key (if set)</label>
-          <input className="form-input" value={apiKey} onChange={e => setApiKey(e.target.value)} placeholder="optional" />
         </div>
         <button className="btn btn-primary" onClick={tryAssign} disabled={loading || !experimentId}>
           {loading ? <span className="spinner" /> : 'Send'}
@@ -131,7 +127,6 @@ function TryItPanel() {
 }
 
 export default function IntegrationPage() {
-  const user = getStoredUser();
 
   return (
     <div className="container">
@@ -139,17 +134,18 @@ export default function IntegrationPage() {
         <div>
           <h1 className="page-title">SDK Integration</h1>
           <p style={{ color: 'var(--text-muted)', marginTop: 4 }}>
-            Connect your application to the experimentation platform
+            Start with the checkout example below, or open Connect in an experiment for code with your own ID and keys.
           </p>
         </div>
       </div>
 
+      <SDKSetup experimentId={1} keys={['checkout_blue', 'checkout_green']} />
       {/* Authentication */}
       <div className="section">
         <div className="section-label">Authentication</div>
         <div className="card" style={{ marginBottom: 24 }}>
           <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginBottom: 16 }}>
-            Runtime endpoints use API key authentication. Set <code style={{ background: 'var(--bg-primary)', padding: '2px 6px', borderRadius: 4, fontSize: '0.85rem' }}>RUNTIME_API_KEY</code> in your backend's <code style={{ background: 'var(--bg-primary)', padding: '2px 6px', borderRadius: 4, fontSize: '0.85rem' }}>.env</code> file. If no key is set, the endpoints are open (for local development).
+            Runtime endpoints use API key authentication. Set <code style={{ background: 'var(--bg-primary)', padding: '2px 6px', borderRadius: 4, fontSize: '0.85rem' }}>RUNTIME_API_KEY</code> in your backend&apos;s <code style={{ background: 'var(--bg-primary)', padding: '2px 6px', borderRadius: 4, fontSize: '0.85rem' }}>.env</code> file. If no key is set, the endpoints are open (for local development).
           </p>
           <CodeBlock language="HTTP Header" code={`X-API-Key: your-runtime-api-key`} />
         </div>
@@ -172,7 +168,8 @@ export default function IntegrationPage() {
   "variant": {
     "id": 2,
     "name": "Green Button",
-    "is_control": false
+    "is_control": false,
+    "implementation_key": "checkout_green"
   },
   "bucket": 73
 }`}
@@ -194,56 +191,17 @@ export default function IntegrationPage() {
   { "experiment_id": 1, "variant_id": 2, "user_id": "user-12345", "type": "exposure" },
   { "experiment_id": 1, "variant_id": 2, "user_id": "user-12345", "type": "conversion" }
 ]`}
-          response={`{ "id": 42 }`}
+          response={`{ "accepted": 1, "inserted": 1, "duplicates": 0 }`}
         />
       </div>
 
-      {/* SDK Snippets */}
       <div className="section">
-        <div className="section-label">SDK Quick Start</div>
-
-        <CodeBlock language="JavaScript (Node.js / Browser)" label="Get variant and log events" code={`const API_URL = '${API_BASE}';
-const API_KEY = 'your-runtime-api-key';
-
-async function getVariant(experimentId, userId) {
-  const res = await fetch(\`\${API_URL}/experiments/\${experimentId}/assign\`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-API-Key': API_KEY
-    },
-    body: JSON.stringify({ user_id: userId })
-  });
-  return res.json();
-}
-
-async function trackEvent(experimentId, variantId, userId, type) {
-  await fetch(\`\${API_URL}/events\`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-API-Key': API_KEY
-    },
-    body: JSON.stringify({
-      experiment_id: experimentId,
-      variant_id: variantId,
-      user_id: userId,
-      type  // 'exposure' or 'conversion'
-    })
-  });
-}
-
-// Usage
-const { variant } = await getVariant(1, 'user-12345');
-if (variant.name === 'Green Button') {
-  showGreenButton();
-}
-await trackEvent(1, variant.id, 'user-12345', 'exposure');`} />
-
-        <CodeBlock language="Python (requests)" label="Server-side integration" code={`import requests
+        <div className="section-label">Other ways to connect</div>
+        <CodeBlock language="Python (requests)" label="Server-side integration" code={`import os
+import requests
 
 API_URL = '${API_BASE}'
-API_KEY = 'your-runtime-api-key'
+API_KEY = os.environ.get('EXPERIMENT_RUNTIME_KEY', '')
 HEADERS = {
     'Content-Type': 'application/json',
     'X-API-Key': API_KEY
@@ -274,7 +232,10 @@ def track_event(experiment_id: int, variant_id: int,
 # Usage
 result = get_variant(1, 'user-12345')
 variant = result['variant']
-track_event(1, variant['id'], 'user-12345', 'exposure')`} />
+if variant['implementation_key'] in ('checkout_blue', 'checkout_green'):
+    print(variant['implementation_key'])
+    # After the client confirms the assigned UI is visible:
+    # track_event(1, variant['id'], 'user-12345', 'exposure')`} />
 
         <CodeBlock language="cURL" label="Command line" code={`# Assign a user to a variant
 curl -X POST ${API_BASE}/experiments/1/assign \\
@@ -320,3 +281,18 @@ curl -X POST ${API_BASE}/events \\
     </div>
   );
 }
+
+CodeBlock.propTypes = {
+  language: PropTypes.string,
+  code: PropTypes.string.isRequired,
+  label: PropTypes.string,
+};
+
+EndpointCard.propTypes = {
+  method: PropTypes.string,
+  path: PropTypes.string,
+  description: PropTypes.string,
+  body: PropTypes.string,
+  response: PropTypes.string,
+  children: PropTypes.node,
+};

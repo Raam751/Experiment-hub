@@ -20,7 +20,9 @@ function requireApiKey(req, res, next) {
 }
 
 function requireRuntimeApiKey(req, res, next) {
-    const apiKey = req.header('X-API-Key') || req.query.api_key;
+    // Keep production credentials out of request URLs and proxy logs.
+    const apiKey = req.header('X-API-Key') ||
+        (process.env.NODE_ENV !== 'production' && req.query.api_key);
     const validKey = process.env.RUNTIME_API_KEY;
 
     if (!validKey) return next();

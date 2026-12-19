@@ -6,12 +6,16 @@ const morgan = require('morgan');
 
 const app = express();
 
+// Configure only the known proxy hop count in deployments behind a proxy.
+if (process.env.TRUST_PROXY) app.set('trust proxy', Number(process.env.TRUST_PROXY));
+
 // Middleware
 const allowedOrigins = [
+    'http://localhost',
     'http://localhost:5173',
     'http://localhost:5174',
     'https://enterprise-feature-flag-bayesian-ex.vercel.app',
-    process.env.FRONTEND_URL
+    ...(process.env.FRONTEND_URL || '').split(',').map(url => url.trim())
 ].filter(Boolean);
 
 const corsOptions = {
@@ -34,12 +38,26 @@ app.use(helmet({
     crossOriginResourcePolicy: { policy: 'cross-origin' }
 }));
 app.use(express.json());
-app.use(morgan('dev'));
+// Omit query strings (which can contain visitor identifiers) in hosted logs.
+morgan.token('route-path', req => req.path);
+app.use(morgan(process.env.NODE_ENV === 'production'
+    ? ':method :route-path :status :response-time ms'
+    : 'dev'));
 
 // Routes
 
 app.get('/health', (req, res) => {
     res.json({ status: 'ok' });
+});
+
+// Readiness checks persistence; /health remains a lightweight liveness check.
+app.get('/ready', async (req, res) => {
+    try {
+        await require('./configs/db').query('SELECT 1 FROM users LIMIT 1');
+        res.json({ status: 'ready' });
+    } catch {
+        res.status(503).json({ status: 'unavailable', dependency: 'database' });
+    }
 });
 
 // Routes — ORDER MATTERS! Unauthenticated/API-key routes first.

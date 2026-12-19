@@ -1,0 +1,30 @@
+{
+  "name": "@experimenthub/sdk",
+  "version": "0.1.0",
+  "description": "Runtime assignment and conversion tracking for ExperimentHub",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Raam751/Experiment-hub.git",
+    "directory": "sdk/javascript"
+  },
+  "homepage": "https://github.com/Raam751/Experiment-hub/tree/main/sdk/javascript#readme",
+  "bugs": "https://github.com/Raam751/Experiment-hub/issues",
+  "keywords": ["ab-testing", "experimentation", "feature-flags", "analytics"],
+  "publishConfig": { "access": "public", "registry": "https://registry.npmjs.org/" },
+  "type": "module",
+  "engines": { "node": ">=18" },
+  "main": "./index.cjs",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "import": { "types": "./index.d.ts", "default": "./index.mjs" },
+      "require": { "types": "./index.d.cts", "default": "./index.cjs" }
+    },
+    "./browser": { "types": "./browser.d.ts", "default": "./browser.mjs" }
+  },
+  "files": ["index.cjs", "index.mjs", "index.d.ts", "index.d.cts", "browser.mjs", "browser.d.ts", "examples/tasks"],
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "bundle": "npm pack --ignore-scripts --pack-destination ../../dashboard/public"
+  }
+}

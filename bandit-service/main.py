@@ -39,12 +39,13 @@ def optimize_experiment(request: OptimizeRequest):
         response = requests.patch(
             f"{NODE_SERVICE_URL}/internal/experiments/{request.experiment_id}/weights",
             json={"weights": new_weights_dict},
-            headers={"X-API-Key": API_KEY}
+            headers={"X-API-Key": API_KEY},
+            timeout=10
         )
         response.raise_for_status()
     except requests.exceptions.HTTPError as e:
-        status = e.response.status_code if e.response else 500
-        msg = e.response.text if e.response else str(e)
+        status = e.response.status_code if e.response is not None else 500
+        msg = e.response.text if e.response is not None else str(e)
         raise HTTPException(status_code=status, detail=f"Failed to push weights to Node service: {msg}")
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
