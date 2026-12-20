@@ -18,7 +18,7 @@ export default function ExperimentPage() {
   const tab = ['setup','connect','demo','results','examples'].includes(params.get('tab')) ? params.get('tab') : 'setup';
   const source = guest ? 'demo' : ['live','demo','legacy'].includes(params.get('source')) ? params.get('source') : 'live';
   const go = (next, dataset = source) => setParams({ tab: next, source: dataset });
-  const [liveMetrics,setLiveMetrics] = useState([]);
+  const [connectionMetrics,setConnectionMetrics] = useState([]);
   const [loadedSource,setLoadedSource] = useState(null);
   const latestRequest = useRef(0);
   const [experiment, setExperiment] = useState(null);
@@ -40,17 +40,22 @@ export default function ExperimentPage() {
     try {
       const [exp, vars, selected, live] = await Promise.all([
         getExperiment(experimentId), getVariants(experimentId),
-        getMetrics(experimentId, true, source), getMetrics(experimentId, true, 'live')
+        getMetrics(experimentId, true, source), source === 'live' || guest ? null : getMetrics(experimentId, true, 'live')
       ]);
       if (requestId !== latestRequest.current) return;
       setLoadedSource(source);
-      setExperiment(exp); setVariants(vars); setMetrics(selected.data || []); setLiveMetrics(live.data || []);
+      setError('');
+      setExperiment(exp);
+      setVariants(vars);
+      setMetrics(selected.data || []);
+      // Connect always reflects live traffic, except in a simulated guest workspace.
+      setConnectionMetrics((live || selected).data || []);
     } catch (err) {
       if (requestId === latestRequest.current) setError(err.message);
     } finally {
       if (requestId === latestRequest.current) setLoading(false);
     }
-  }, [experimentId, source]);
+  }, [experimentId, source, guest]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
 
@@ -120,7 +125,7 @@ export default function ExperimentPage() {
   };
 
   const isRunning = experiment.status === 'running';
-  const hasData = (guest ? metrics : liveMetrics).some(m => Number(m.exposures) > 0);
+  const hasData = connectionMetrics.some(m => Number(m.exposures) > 0);
   const totalWeight = variants.reduce((sum, v) => sum + Number(v.weight), 0);
   const readyToStart = variants.length >= 2 && totalWeight === 100 && variants.filter(v => v.is_control).length === 1;
 
@@ -131,12 +136,12 @@ export default function ExperimentPage() {
       </button>
 
       {/* ---- Header Card ---- */}
-      <div className="experiment-heading">
+      <div className={tab === 'connect' ? 'experiment-heading connect-heading' : 'experiment-heading'}>
         <div className="card-header">
           <div>
             <h1 className="page-title">{experiment.name}</h1>
-            <p style={{ color: 'var(--text-secondary)', marginTop: 4 }}>{experiment.hypothesis || experiment.description}</p>
-            <p className="text-muted">Goal: {experiment.goal} · {experiment.mode === 'adaptive' ? 'Adaptive allocation' : 'Fixed A/B test'}</p>
+            {tab !== 'connect' && <><p style={{ color: 'var(--text-secondary)', marginTop: 4 }}>{experiment.hypothesis || experiment.description}</p>
+            <p className="text-muted">Goal: {experiment.goal} · {experiment.mode === 'adaptive' ? 'Adaptive allocation' : 'Fixed A/B test'}</p></>}
           </div>
           <span className={`badge badge-${experiment.status}`}>{experiment.status}</span>
         </div>
@@ -157,8 +162,9 @@ export default function ExperimentPage() {
       <nav className="workflow-nav" aria-label="Experiment workflow">
         {[['setup','Define'],['connect','Connect'],['demo','Sandbox'],['results','Review results']].map(([value,label],i) => <button key={value} aria-current={tab === value ? 'step' : undefined} className={tab === value ? 'active' : ''} onClick={() => go(value)}><span>{i+1}</span>{label}</button>)}
       </nav>
-      <button className="text-button" onClick={() => go('examples')}>Examples · optional UI previews</button>
-      {tab === 'connect' && <ExperimentIntegration experiment={experiment} variants={variants} liveMetrics={liveMetrics} />}
+      {tab !== 'connect' && <button className="text-button" onClick={() => go('examples')}>Examples · optional UI previews</button>}
+      {tab === 'connect' && <ExperimentIntegration experiment={experiment} variants={variants}
+        metrics={connectionMetrics} onRefresh={fetchData} onSandbox={() => go('demo')} />}
       <div hidden={tab !== 'demo'}><IntegrationSandbox key={experiment.id} experiment={experiment} variants={variants} isAdmin={isAdmin} onChanged={fetchData} onResults={() => go('results','demo')} /></div>
       {tab === 'examples' && <DemoStorefront experiment={experiment} variants={variants} isAdmin={isAdmin} onChanged={fetchData} onResults={() => go('results','demo')} />}
       {tab === 'results' && <>

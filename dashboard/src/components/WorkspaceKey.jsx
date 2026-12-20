@@ -1,15 +1,18 @@
+import PropTypes from 'prop-types';
 import { useEffect, useState } from 'react';
 import { workspaceKey } from '../api';
 import { useUser } from '../contexts/userHooks';
 
-export default function WorkspaceKey() {
+export default function WorkspaceKey({ compact = false }) {
   const user = useUser();
-  if (user.expires_at) return <p className="setup-notice">Explore the SDK examples here. Start a permanent workspace to generate a key and collect real events.</p>;
+  if (user.expires_at) return compact ? null : <p className="setup-notice">Explore the SDK examples here. Start a permanent workspace to generate a key and collect real events.</p>;
   if (user.role !== 'admin') return <p>Ask your workspace admin for a server key.</p>;
-  return <KeyControls key={user.workspace_id} />;
+  return <KeyControls compact={compact} key={user.workspace_id} />;
 }
 
-function KeyControls() {
+WorkspaceKey.propTypes = { compact: PropTypes.bool };
+
+function KeyControls({ compact }) {
   const [info, setInfo] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -31,8 +34,8 @@ function KeyControls() {
     finally { setBusy(false); }
   }
   return <div className="workspace-key">
-    <h3>Workspace API key</h3>
-    <p>Set <code>EXPERIMENT_RUNTIME_KEY</code> on your server. This key can assign visitors and record events for all running experiments in this workspace.</p>
+    {!compact && <><h3>Workspace API key</h3>
+    <p>Set <code>EXPERIMENT_RUNTIME_KEY</code> on your server. This key can assign visitors and record events for all running experiments in this workspace.</p></>}
     {error && <p role="alert" className="error-msg">{error}</p>}
     {info && <div className="trial-actions">
       {hasKey && <strong>{info.legacy ? 'Original server key active' : 'Active · ••••' + info.suffix}</strong>}
@@ -40,7 +43,7 @@ function KeyControls() {
       {hasKey && <button disabled={busy} className="text-button" onClick={() => change('DELETE')}>Revoke key</button>}
     </div>}
     {info?.key && <>
-      <p role="status">Copy this key now. You can’t reveal it again after leaving this page.</p>
+      <p role="status">Copy once. Store as EXPERIMENT_RUNTIME_KEY on your server only.</p>
       <div className="trial-actions">
         <input className="form-input" aria-label="New workspace API key" readOnly value={info.key} onFocus={e => e.target.select()} />
         <button className="btn btn-primary btn-sm" onClick={async () => {
@@ -52,3 +55,4 @@ function KeyControls() {
     </>}
   </div>;
 }
+KeyControls.propTypes = { compact: PropTypes.bool };
