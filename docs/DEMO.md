@@ -12,7 +12,7 @@ The primary workflow is **Define → Connect → Sandbox → Review results**. I
 
 ## Start locally
 
-Apply all migrations through `011_workspaces.sql` using the README. Open the local dashboard (default Docker: http://localhost; the current development preview: http://localhost:8088). Sign in with the seeded local admin `admin@experiment.io` / `Admin123`. Do not use these development credentials in production.
+Follow the [local setup instructions](DEVELOPMENT.md) and apply all migrations. Open [the local dashboard](http://localhost). Sign in with the seeded local admin `admin@experiment.io` / `Admin123`. Do not use these development credentials in production.
 
 You act as the **product manager/admin** while defining a test. In Sandbox, you simulate visitor actions and developer event calls. The real product's developer implements the experiences and tracking. Workspace members with the viewer role can inspect results but cannot create experiments or send sandbox events.
 
@@ -23,7 +23,7 @@ Local changes do not update GitHub or the hosted deployment.
 1. Click **+ New Experiment**. The builder starts empty. Either fill it yourself or expand **Optional starting templates** and choose **Checkout form**. Use a unique name.
 2. Define a hypothesis, such as “Reducing optional fields will increase successful payments.” Set goal **Payment completed** and definition **Record only after the payment provider confirms success; exclude failures and button clicks.**
 3. Describe the control and treatment. For example: existing full form versus a shorter form with optional email removed. Give each a distinct developer mapping key, such as `checkout_full` and `checkout_short`. These keys are references, not executable code.
-4. Keep fixed 50/50 allocation and create the draft. In **Connect**, inspect the persisted descriptions, actual variant IDs, mapping keys, conversion contract and tailored server helper code.
+4. Keep fixed 50/50 allocation and create the draft. In **Connect**, compare the variant IDs, mapping keys and conversion event. Use the question marks for descriptions, **Copy developer brief** for the handoff and **Integration code** for tailored examples.
 5. Open **Sandbox**, then **Assign visitor**. A visitor and variant appear in the trace. No exposure or conversion is recorded. Conversion is disabled.
 6. Click **Simulate exposure**. This manually represents showing the actual experience; it does not render a checkout or make a payment. Conversion becomes enabled.
 7. Click **Simulate conversion**. The trace shows the same visitor and variant in both events. The button disables after success.
@@ -56,7 +56,7 @@ Be candid about boundaries: no visual website editor, automatic signup/payment d
 ## Troubleshooting
 
 - **Cannot reach API:** check the API is running and frontend API URL/proxy is configured; `/health` checks liveness and `/ready` checks basic DB access.
-- **Missing columns:** apply all migrations through 009 to the database actually used by the API.
+- **Missing columns:** apply all migrations through 011 to the database actually used by the API.
 - **Sandbox unavailable:** use admin access and a draft/running experiment with at least two variants totaling 100%.
 - **Conversion rejected:** record matching exposure first. Use the same visitor and variant.
 - **Old records lack definitions:** migration preserves them without inventing descriptions. Confirm the success condition before integration; create a new fully specified experiment for a fresh comparison.

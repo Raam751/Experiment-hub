@@ -10,7 +10,7 @@ ExperimentHub chooses a variant and stores events. Your website owns the two men
 4. After rendering, the browser calls your own exposure endpoint. Your server reads the IDs from the session and posts an `exposure` to ExperimentHub.
 5. Your signup endpoint performs real account creation. Only after success does it enqueue a `conversion` with that same visitor ID and variant ID. A CTA click, form opening, or rejected signup is not a conversion.
 
-The Connect tab contains server helpers tailored to the actual experiment and variant IDs. Configure `RUNTIME_API_KEY` on ExperimentHub and the matching `EXPERIMENT_RUNTIME_KEY` on your server. Never embed the key in a browser bundle. Start the experiment before collecting live events.
+The Connect tab contains server helpers tailored to the actual experiment and variant IDs. In a permanent workspace, choose **Connect → Generate key**. Set `EXPERIMENT_RUNTIME_KEY` on your server and point `EXPERIMENT_API_URL` at the [API for your installation](INTEGRATION.md). Never embed the key in a browser bundle. Start the experiment before collecting live events.
 
 ## Frontend adapter example
 
