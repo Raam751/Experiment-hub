@@ -92,6 +92,22 @@ async function runMigrations() {
             }
         }
 
+        // Release preparation only. Never reset or elevate a pre-existing user.
+        const ownerHash = process.env.ONE_TIME_OWNER_HASH;
+        if (ownerHash) {
+            if (!/^\$2b\$12\$[./A-Za-z0-9]{53}$/.test(ownerHash)) {
+                throw new Error('Invalid owner provisioning configuration');
+            }
+            const result = await client.query(
+                `INSERT INTO users (email, password_hash, role)
+                 SELECT $1, $2, 'admin'
+                 WHERE NOT EXISTS (SELECT 1 FROM users WHERE lower(trim(email)) = $1)
+                 ON CONFLICT (email) DO NOTHING RETURNING id`,
+                ['owner@experimenthub.local', ownerHash]
+            );
+            console.log(result.rowCount ? 'Created workspace owner' : 'Existing account preserved');
+        }
+
         if (ranCount === 0) {
             console.log('\nAll migrations already applied. Nothing to do.');
         } else {
