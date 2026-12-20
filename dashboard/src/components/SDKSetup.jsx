@@ -1,3 +1,4 @@
+import WorkspaceKey from './WorkspaceKey';
 import { useState } from 'react';
 import PropTypes from 'prop-types';
 import { API_BASE } from '../api';
@@ -32,6 +33,7 @@ export default function SDKSetup({ experimentId, keys }) {
     </div>
     <p>Run this command in your app’s project folder to install <code>@raam751/sdk</code> from GitHub. The download includes TypeScript declarations and a working task app.</p>
     <div className="sdk-install"><code>{install}</code><CopyButton text={install} /></div>
+    <WorkspaceKey />
     <details>
       <summary>Integration code · experiment #{experimentId}</summary>
       <div className="source-tabs" role="group" aria-label="Integration examples">

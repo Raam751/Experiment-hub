@@ -1,7 +1,7 @@
 import SDKSetup from '../components/SDKSetup';
 import PropTypes from 'prop-types';
 import { useState } from 'react';
-import { API_BASE as API_PATH } from '../api';
+import { API_BASE as API_PATH, previewAssignment } from '../api';
 const API_BASE = new URL(API_PATH, window.location.origin).href.replace(/\/$/, '');
 
 
@@ -66,15 +66,8 @@ function TryItPanel() {
     setError('');
     setResult(null);
     try {
-      const headers = { 'Content-Type': 'application/json' };
-      const res = await fetch(`${API_BASE}/experiments/${experimentId}/assign`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ user_id: userId })
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error?.message || data.error || 'Request failed');
-      setResult(data);
+      if (!/^[1-9]\d*$/.test(experimentId)) throw new Error('Enter a numeric experiment ID.');
+      setResult(await previewAssignment(experimentId, userId));
     } catch (err) {
       setError(err.message);
     } finally {
@@ -84,9 +77,9 @@ function TryItPanel() {
 
   return (
     <div className="card" style={{ padding: 24 }}>
-      <h3 style={{ fontSize: '1rem', fontWeight: 700, marginBottom: 16 }}>Live API Playground</h3>
+      <h3 style={{ fontSize: '1rem', fontWeight: 700, marginBottom: 16 }}>Preview an assignment</h3>
       <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: 20 }}>
-        For local APIs without a runtime key. For protected APIs, use the server SDK. Reusing the same visitor ID gives the same assignment while weights stay fixed.
+        Enter a running experiment ID from this workspace. The preview uses your session and records no events.
       </p>
       <div className="playground-fields">
         <div className="form-group" style={{ marginBottom: 0 }}>
@@ -145,8 +138,7 @@ export default function IntegrationPage() {
         <div className="section-label">Authentication</div>
         <div className="card" style={{ marginBottom: 24 }}>
           <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginBottom: 16 }}>
-            Runtime endpoints use API key authentication. Set <code style={{ background: 'var(--bg-primary)', padding: '2px 6px', borderRadius: 4, fontSize: '0.85rem' }}>RUNTIME_API_KEY</code> in your backend&apos;s <code style={{ background: 'var(--bg-primary)', padding: '2px 6px', borderRadius: 4, fontSize: '0.85rem' }}>.env</code> file. If no key is set, the endpoints are open (for local development).
-          </p>
+            Save your workspace key as <code>EXPERIMENT_RUNTIME_KEY</code> on your application server. Keep it out of browser code, URLs and source control. Use your own experiment ID in place of the example below.</p>
           <CodeBlock language="HTTP Header" code={`X-API-Key: your-runtime-api-key`} />
         </div>
       </div>

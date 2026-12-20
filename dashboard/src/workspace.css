@@ -171,3 +171,19 @@
   .btn { justify-content: center; }
   .wizard-actions { gap: 8px; }
 }
+
+.trial-strip, .trial-actions {
+  display: flex; gap: 12px; flex-wrap: wrap; align-items: center;
+}
+.trial-strip {
+  background: var(--ink); color: #fffaf0; justify-content: center;
+  padding: 12px 5%; font-size: .88rem;
+}
+.trial-strip button {
+  font: inherit; font-weight: 700; cursor: pointer; color: inherit;
+  background: transparent; border: none; text-decoration: underline; text-underline-offset: 3px;
+}
+.guest-guide { border-left: 4px solid var(--seal); margin: 18px 0; }
+.guest-guide p, .workspace-key p { margin: 8px 0 16px; }
+.workspace-key { padding: 20px 0; margin-top: 18px; border-top: 1px solid var(--border); }
+.trial-actions input { flex: 1 1 260px; min-width: 0; font-family: monospace; }

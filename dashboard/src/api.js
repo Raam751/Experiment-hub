@@ -11,7 +11,7 @@ async function request(path, options = {}) {
 
   let res;
   try {
-    res = await fetch(`${dashboardBase}${path}`, { ...options, headers, credentials: 'include', redirect: 'error', signal: AbortSignal.timeout(45000) });
+    res = await fetch(`${dashboardBase}${path}`, { ...options, headers, credentials: 'include', redirect: 'error', signal: AbortSignal.timeout(path.endsWith('/optimize') ? 95000 : 75000) });
   } catch (error) {
     throw new Error(error.name === 'TimeoutError'
       ? 'The API took too long to respond. It may be waking up; please retry.'
@@ -36,6 +36,10 @@ async function request(path, options = {}) {
   if (!res.ok) throw new Error(data?.error?.message || data?.error || 'Request failed');
   return data;
 }
+
+export const registrationOpen = import.meta.env?.VITE_DISABLE_REGISTRATION !== 'true';
+export const startDemo = () => request('/auth/demo', { method: 'POST' });
+export const workspaceKey = (method = 'GET') => request('/workspace/key', { method });
 
 // Auth
 export const getSession = async () => (await request('/auth/me')).user;

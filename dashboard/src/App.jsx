@@ -16,6 +16,7 @@ function App() {
       <UserProvider>
         <Routes>
           <Route path="/" element={<LandingPage />} />
+          <Route path="/register" element={<LoginPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route
             element={

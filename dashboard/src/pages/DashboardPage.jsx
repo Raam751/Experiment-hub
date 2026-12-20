@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { getExperiments, getExperimentStats, deleteExperiment } from '../api';
-import { useIsAdmin } from '../contexts/userHooks';
+import { useIsAdmin, useUser } from '../contexts/userHooks';
 
 export default function DashboardPage() {
   const navigate = useNavigate();
   const isAdmin = useIsAdmin();
+  const guest = Boolean(useUser()?.expires_at);
   const [experiments, setExperiments] = useState([]);
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -63,8 +64,8 @@ export default function DashboardPage() {
           {[
             ['Total experiments', stats.total_experiments],
             ['Running', stats.running],
-            ['Live events', stats.total_events],
-            ['Live visitors', stats.unique_users],
+            [guest ? 'Demo events' : 'Live events', stats.total_events],
+            [guest ? 'Demo visitors' : 'Live visitors', stats.unique_users],
           ].map(([label, value]) => (
             <div key={label}>
               <dt>{label}</dt>
@@ -95,7 +96,7 @@ export default function DashboardPage() {
       ) : error && experiments.length === 0 ? null : filtered.length === 0 ? (
         <div className="empty-state">
           <img src="/crest.svg" alt="" width="48" />
-          <p>{experiments.length ? 'No experiments match these filters.' : isAdmin ? 'Create your first experiment to get started.' : 'No experiments yet. Ask an administrator to create one.'}</p>
+          <p>{experiments.length ? 'No experiments match these filters.' : isAdmin ? 'Create an experiment, then open Connect to get your SDK key and integration code.' : 'No experiments yet. Ask an administrator to create one.'}</p>
         </div>
       ) : (
         <section className="experiment-list" aria-label="Experiment list">

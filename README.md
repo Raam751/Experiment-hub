@@ -8,6 +8,16 @@ Fixed traffic allocation is the default. An optional adaptive mode uses a Python
 
 [Testing and interview walkthrough](docs/DEMO.md) · [Homepage integration](docs/HOMEPAGE_INTEGRATION.md) · [AI roadmap](docs/AI_PLAN.md) · [Deploy on Render](#deploy-on-render) · [Local setup](#run-locally) · [Architecture](#architecture) · [Limitations](#scope-and-limitations)
 
+## Try ExperimentHub
+
+[Open the hosted app](https://enterprise-feature-flag-bayesian-ex.vercel.app/) · [Create a private workspace](https://enterprise-feature-flag-bayesian-ex.vercel.app/register)
+
+**Try live demo** opens a private 30-minute workspace without registration. Compare two checkout forms using 400 simulated visitors, open **Sandbox** to assign a visitor and record an exposure and conversion, then try **Optimize demo traffic**. The Python service recalculates weights from these synthetic outcomes only inside temporary workspaces. Results are illustrative. Guest access expires at the deadline. The API removes expired workspaces on startup and every minute while running.
+
+**Get started free** creates a separate permanent workspace. Your account is its administrator. Choose **New experiment**, define the conversion and two variants, then open **Connect → Generate key**. Store the key as `EXPERIMENT_RUNTIME_KEY` on your application server and set `EXPERIMENT_API_URL=https://experiment-api-lhqi.onrender.com`. Use the experiment-specific SDK example, start the experiment and check **Review results → Live traffic**. Use pseudonymous visitor IDs. Keep personal information out of tracking events.
+
+The dashboard shows the key once. **API guide** lets you rotate or revoke it. Either action invalidates the previous credential for every connected app in that workspace. Demo workspaces cannot issue keys. Starting a permanent workspace from the demo leaves its example data behind.
+
 ## JavaScript SDK
 
 [Download the SDK](dashboard/public/raam751-sdk-0.1.0.tgz) · [Server and browser guide](sdk/javascript/README.md) · [Working task app](sdk/javascript/examples/tasks/server.mjs)
@@ -62,7 +72,7 @@ For example, GitGuru uses `lesson_terminal` to start with a command prompt and `
 - Monthly full-rollout impact scenarios from the observed rate difference and user-entered eligible traffic, explicitly separated from evidence of significance.
 - Observed conversion rates, relative lift, and descriptive 95% Wilson intervals for fixed tests.
 - Live-only adaptive allocation through a Node → Python → Node callback, with transactional weight updates and cache invalidation.
-- HTTP-only session cookies and admin/viewer roles. When registration is enabled, new accounts receive viewer access.
+- HTTP-only session cookies and admin/viewer roles. Public signup creates a new workspace and assigns its creator the admin role within it.
 
 Only binary conversion outcomes are supported. Preference ratings, revenue, purchase quantity, duration metrics, campaign delivery, automatic open tracking, and cross-device attribution are not implemented. The developer must implement the experiences and emit valid events.
 
@@ -186,7 +196,11 @@ DATABASE_URL="${SESSION_TEST_DATABASE_URL:?}" NODE_ENV=development npm run migra
 DATABASE_URL="$SESSION_TEST_DATABASE_URL" NODE_ENV=development npm run seed --prefix src
 SESSION_CROSS_SITE=false node tests/session_smoke.cjs
 SESSION_CROSS_SITE=true node tests/session_smoke.cjs
+# With uvicorn on PATH and the Python requirements installed
+node tests/workspaces.cjs
 ```
+
+The [workspace suite](tests/workspaces.cjs) runs on the same disposable database. It creates two permanent accounts and two temporary demos, checks cross-workspace access and event batch rollback, tracks an SDK conversion, rotates and revokes a key, runs Python optimization, and verifies guest cleanup.
 
 ## Architecture
 
@@ -238,7 +252,7 @@ The API checks the current database role on each authenticated request. Sessions
 
 ## Deploy on Render
 
-**Existing backend.** The [dashboard-only Blueprint](deploy/dashboard.render.yaml) builds the React app against the existing ExperimentHub API. For your own backend, change `VITE_API_URL` before deploying. Set the API cookie and origin settings below. For private workspaces set `DISABLE_REGISTRATION=true` on the API and `VITE_DISABLE_REGISTRATION=true` when building the dashboard. Specify `RUNTIME_API_KEY` on the API and keep the same key on your application server. This option reuses backend accounts, experiments and storage.
+**Existing backend.** The [dashboard-only Blueprint](deploy/dashboard.render.yaml) builds the React app against the existing ExperimentHub API. For your own backend, change `VITE_API_URL` before deploying. Set the API cookie and origin settings below. For private workspaces set `DISABLE_REGISTRATION=true` on the API and `VITE_DISABLE_REGISTRATION=true` when building the dashboard. Generate a workspace key from **Connect** for each new workspace. This option reuses backend accounts, experiments and storage.
 
 **New backend.** Use the following option to create an independent workspace.
 
@@ -246,8 +260,8 @@ The API checks the current database role on each authenticated request. Sessions
 
 1. Review the Blueprint before applying it. Both resources default to the free plan. Free web services sleep after inactivity and [free databases expire after 30 days](https://render.com/docs/free). Choose durable storage before collecting real user data.
 2. Wait for `/api/ready` to return `{"status":"ready"}`. Startup applies pending migrations and creates one owner on an empty database. No demo data is loaded.
-3. Sign in with `owner@experimenthub.local` and the generated `BOOTSTRAP_ADMIN_PASSWORD` from the web service’s **Environment** page. Save it in a password manager. Updating that variable after initialization does not reset the owner. Public registration is disabled because this is one shared workspace.
-4. Create your experiment and use **Connect**. On your application server set `EXPERIMENT_API_URL` to the service URL ending in `/api` and `EXPERIMENT_RUNTIME_KEY` to the service’s `RUNTIME_API_KEY`. Never ship these keys to the browser or share your workspace key across unrelated teams.
+3. Sign in with `owner@experimenthub.local` and the generated `BOOTSTRAP_ADMIN_PASSWORD` from the web service’s **Environment** page. Save it in a password manager. Updating that variable after initialization does not reset the owner. This self-hosted image defaults to private access.
+4. Create your experiment and use **Connect**. On your application server set `EXPERIMENT_API_URL` to the service URL ending in `/api` and `EXPERIMENT_RUNTIME_KEY` to the key generated in **Connect**. Never ship these keys to the browser or share your workspace key across unrelated teams.
 5. Use **Manual Deploy** for later code releases. The Blueprint disables automatic deploys from Git pushes.
 
 ## Configuration and deployment
@@ -261,18 +275,18 @@ The Node API reads `src/.env`; the dashboard reads Vite environment variables at
 - **Database TLS:** use the provider's URL configuration or `DATABASE_SSL=true`. Certificate verification defaults to enabled. Local Docker PostgreSQL uses no TLS.
 - **Reverse proxy:** set `TRUST_PROXY` to the known proxy hop count for your host so rate limiting identifies clients correctly.
 
-Runtime assignment and event routes are open when `RUNTIME_API_KEY` is unset. Configure it for a public deployment and keep it on your application's server. The supplied Compose credentials and secrets are local-development defaults.
+The original workspace can continue to use the server's `RUNTIME_API_KEY` until its first key rotation or revocation. New workspaces use individual high-entropy keys stored as SHA-256 digests. Production rejects keyless runtime requests. Local development permits keyless traffic only for the original workspace with no configured key and before any key change. The supplied Compose credentials and secrets are local-development defaults.
 
 ### Upgrading to this workflow
 
 1. Back up the database and confirm you can sign in as an admin with an email other than `admin@experiment.io`. Bootstrap creates an owner only on an empty database.
-2. Apply migrations through **010_dashboard_sessions.sql** before serving requests with the updated API. This adds the session table and preserves existing users and experiments.
+2. Apply migrations through **011_workspaces.sql** before serving requests. Existing users and experiments stay together in workspace 1. Review the existing membership before launch. The migration scopes experiment names and creator references to a workspace.
 3. Release the API and dashboard together. Old bearer tokens will stop working and everyone must sign in again. Check that the API URL, dashboard origins and cookie settings agree.
 4. Verify sign-in, reload, sign-out and denial of signed-out access. Check experiment creation, source isolation and live tracking with a test experiment.
 
 Migration 007 preserves existing events and snapshots as `legacy`, because their origin cannot be inferred reliably. Historical results remain accessible. Existing experiments become fixed-mode tests and retain their current weights. The migration does not create an admin account. Migration 008 adds optional demo patterns. Migration 009 adds conversion definitions, experience descriptions, and developer mapping keys; it preserves existing experiments and makes new API defaults generic. Older records have empty descriptions/definitions rather than fabricated ones.
 
-`/health` checks API liveness. `/ready` checks access to the dashboard session table. Check other migrations and the optimizer separately.
+`/health` checks API liveness. `/ready` checks access to the workspaces table. Check other migrations and the optimizer separately.
 
 ## Scope and limitations
 
@@ -281,7 +295,9 @@ This is a working experimentation prototype, not a production-ready experimentat
 - A conversion measures an action, not a person's stated preference or satisfaction.
 - Wilson intervals describe uncertainty in individual rates; they are not a treatment-difference test, power calculation, sequential stopping rule, or automatic winner decision.
 - Adaptive reallocation can expose a visitor to multiple variants. Those results are descriptive, and fixed-test intervals are not shown.
-- No visual website editor, guardrail metrics, multi-tenant project isolation, or automatic deployment of an experience.
+- One workspace per signup. Team invites, email verification and password reset are not available. Use a password manager.
+- Access checks run in the Express API. Keep database credentials private and never roll back to a single-workspace API against a database containing multiple tenants.
+- No visual website editor, guardrail metrics or automatic deployment of an experience.
 - Further production work includes persistent/versioned assignments, concurrency-safe configuration changes, stronger operational monitoring, and dependency security updates.
 
 ## Repository layout

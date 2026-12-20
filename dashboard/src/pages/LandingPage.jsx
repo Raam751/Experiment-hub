@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import Brand from '../components/Brand';
-import { useUser } from '../contexts/userHooks';
+import { useSession } from '../contexts/userHooks';
+import { registrationOpen } from '../api';
 import './LandingPage.css';
 
 function Arrow() {
@@ -28,7 +29,21 @@ const cases = [
 export default function LandingPage() {
   const [example, setExample] = useState(cases[0]);
   const [menu, setMenu] = useState(false);
-  const signedIn = Boolean(useUser());
+  const { user, tryDemo } = useSession();
+  const signedIn = Boolean(user);
+  const navigate = useNavigate();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  async function openDemo() {
+    setBusy(true);
+    setError('');
+    try {
+      const id = await tryDemo();
+      navigate(`/experiments/${id}?tab=results&source=demo`);
+    } catch (err) {
+      setError(err.message);
+    } finally { setBusy(false); }
+  }
   return <div className="landing">
     <header className="landing-nav">
       <Brand/>
@@ -50,9 +65,17 @@ export default function LandingPage() {
           <h1>Two versions.<br/><em>One decision.</em></h1>
           <p>Run A/B tests on your product, track real conversions, and see which experience works better.</p>
           <div className="hero-actions">
-            <Link className="ink-action" to="/workspace">Open workspace <Arrow/></Link>
-            <a className="learn-link" href="#examples">See an example <Arrow/></a>
+            {signedIn || !registrationOpen ? <>
+              <Link className="ink-action" to="/workspace">Open workspace <Arrow/></Link>
+              <a className="learn-link" href="#examples">See an example <Arrow/></a>
+            </> : <>
+              <Link className="ink-action" to="/register">Get started free <Arrow/></Link>
+              <button className="demo-action" onClick={openDemo} disabled={busy}>
+                {busy ? 'Opening demo…' : 'Try live demo'}
+              </button>
+            </>}
           </div>
+          {!signedIn && registrationOpen && <div className="demo-note" role="status">{error || (busy ? 'Preparing a private checkout experiment. The server may need a minute to wake up.' : '30-minute demo · No signup · Simulated visitors')}</div>}
         </div>
       </section>
       <section className="landing-steps" id="workflow" aria-label="How it works">

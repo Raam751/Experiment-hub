@@ -9,5 +9,5 @@
       "destination": "/index.html"
     }
   ],
-  "buildCommand": "if [ \"${VITE_API_URL%/}\" = \"https://experiment-api-lhqi.onrender.com\" ]; then export VITE_DASHBOARD_API_URL=/api VITE_DISABLE_REGISTRATION=true; fi; npm run build"
+  "buildCommand": "if [ \"${VITE_API_URL%/}\" = \"https://experiment-api-lhqi.onrender.com\" ]; then export VITE_DASHBOARD_API_URL=/api VITE_DISABLE_REGISTRATION=false; fi; npm run build"
 }

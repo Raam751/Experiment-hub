@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { UserContext } from './userHooks';
-import { getSession, login, logout } from '../api';
+import { getSession, login, logout, startDemo } from '../api';
 
 const anonymous = { user: null, checking: false, error: '' };
 
@@ -42,8 +42,24 @@ export function UserProvider({ children }) {
     };
   }, [refresh]);
 
+  useEffect(() => {
+    if (!session.user?.expires_at) return;
+    const timer = setTimeout(refresh, Math.max(0, Date.parse(session.user.expires_at) - Date.now()) + 1000);
+    return () => clearTimeout(timer);
+  }, [session.user, refresh]);
+
   async function signIn(email, password) {
     await login(email, password);
+    await confirmSession();
+  }
+
+  async function tryDemo() {
+    const { experimentId } = await startDemo();
+    await confirmSession();
+    return experimentId;
+  }
+
+  async function confirmSession() {
     // Confirm the browser accepted the cookie before rendering protected routes.
     const user = await getSession();
     if (!user) throw new Error('Session cookie unavailable. Check the dashboard and API cookie settings.');
@@ -59,7 +75,7 @@ export function UserProvider({ children }) {
     channel.current?.postMessage('changed');
   }
 
-  return <UserContext.Provider value={{ ...session, refresh, signIn, signOut }}>{children}</UserContext.Provider>;
+  return <UserContext.Provider value={{ ...session, refresh, signIn, signOut, tryDemo }}>{children}</UserContext.Provider>;
 }
 
 UserProvider.propTypes = { children: PropTypes.node.isRequired };

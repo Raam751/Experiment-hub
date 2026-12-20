@@ -1,8 +1,10 @@
 import PropTypes from 'prop-types';
 import { useState } from 'react';
+import { useUser } from '../contexts/userHooks';
 import { simulateTraffic } from '../api';
 
 export default function SimulatorPanel({ experimentId, variants, onSimulated }) {
+  const maxVisitors = useUser()?.expires_at ? 1000 : 5000;
   const [open, setOpen] = useState(false);
   const [userCount, setUserCount] = useState(200);
   const [rates, setRates] = useState({});
@@ -46,8 +48,8 @@ export default function SimulatorPanel({ experimentId, variants, onSimulated }) 
 
           <div className="simulator-controls">
             <div className="sim-control">
-              <label className="form-label">Users to simulate</label>
-              <input className="form-input" type="number" min="10" max="5000" step="10"
+              <label className="form-label">Visitors to simulate (max {maxVisitors})</label>
+              <input className="form-input" type="number" min="10" max={maxVisitors} step="10"
                 value={userCount} onChange={e => setUserCount(parseInt(e.target.value) || 100)} />
             </div>
 

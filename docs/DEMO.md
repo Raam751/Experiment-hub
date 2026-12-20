@@ -2,11 +2,19 @@
 
 The primary workflow is **Define → Connect → Sandbox → Review results**. It applies to any experience with a measurable binary outcome. Homepage and checkout screens live under **Examples · optional UI previews** and are not implementations of your experiment.
 
+## Two-minute hosted walkthrough
+
+1. Open [ExperimentHub](https://enterprise-feature-flag-bayesian-ex.vercel.app/) signed out and choose **Try live demo**. Each visit starts a private 30-minute session. There is no shared demo password.
+2. Show **Shorter checkout**. Both forms have 200 synthetic exposures. Email and phone had 88 payments (44%), while phone only had 103 (51.5%). Explain why the observed 7.5 percentage point difference alone cannot declare a winner.
+3. Choose **Open sandbox → Assign visitor → Simulate exposure → Simulate conversion → View sandbox results**. The new visitor adds one exposure and one conversion.
+4. Click **Optimize demo traffic** and compare the previous split to the updated weights. This runs Thompson Sampling on synthetic data. In permanent workspaces only live outcomes can update adaptive weights.
+5. **Start a fresh workspace** signs out of the demo and opens signup. A new owner gets an empty workspace. Generate an SDK key inside **Connect** and keep it on the application server.
+
 ## Start locally
 
-Apply all migrations through `010_dashboard_sessions.sql` using the README. Open the local dashboard (default Docker: http://localhost; the current development preview: http://localhost:8088). Sign in with the seeded local admin `admin@experiment.io` / `Admin123`. Do not use these development credentials in production.
+Apply all migrations through `011_workspaces.sql` using the README. Open the local dashboard (default Docker: http://localhost; the current development preview: http://localhost:8088). Sign in with the seeded local admin `admin@experiment.io` / `Admin123`. Do not use these development credentials in production.
 
-You act as the **product manager/admin** while defining a test. In Sandbox, you simulate visitor actions and developer event calls. The real product's developer implements the experiences and tracking. Registered viewer accounts can inspect results but cannot create experiments or send sandbox events.
+You act as the **product manager/admin** while defining a test. In Sandbox, you simulate visitor actions and developer event calls. The real product's developer implements the experiences and tracking. Workspace members with the viewer role can inspect results but cannot create experiments or send sandbox events.
 
 Local changes do not update GitHub or the hosted deployment.
 

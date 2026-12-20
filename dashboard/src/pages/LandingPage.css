@@ -118,3 +118,16 @@
   .example-switch button { font-size: .82rem; padding: 7px 11px; }
   .landing-footer .brand { width: 100%; justify-content: flex-start; }
 }
+
+.demo-action {
+  color: var(--ink); font: inherit; font-weight: 650; cursor: pointer;
+  background: #fffaf0d9; border: 1px solid var(--ink); border-radius: 50px;
+  padding: 14px 22px;
+}
+.demo-action:hover { color: #fffaf0; background: var(--ink); }
+.demo-action:disabled { opacity: .7; cursor: progress; }
+.demo-note { margin: 14px 20px 0 0; color: var(--ink); font-size: .85rem; max-width: 390px; }
+@media (max-width: 560px) {
+  .demo-action { padding: 11px 14px; }
+  .demo-note { font-size: .77rem; }
+}

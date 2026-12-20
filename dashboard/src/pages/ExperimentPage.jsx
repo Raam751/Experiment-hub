@@ -7,15 +7,16 @@ import ExperimentIntegration from '../components/ExperimentIntegration';
 import IntegrationSandbox from '../components/IntegrationSandbox';
 import DemoStorefront from '../components/DemoStorefront';
 import OptimizationResult from '../components/OptimizationResult';
-import { useIsAdmin } from '../contexts/userHooks';
+import { useIsAdmin, useUser } from '../contexts/userHooks';
 
 export default function ExperimentPage() {
   const { id: experimentId } = useParams();
   const navigate = useNavigate();
   const isAdmin = useIsAdmin();
+  const guest = Boolean(useUser()?.expires_at);
   const [params,setParams] = useSearchParams();
   const tab = ['setup','connect','demo','results','examples'].includes(params.get('tab')) ? params.get('tab') : 'setup';
-  const source = ['live','demo','legacy'].includes(params.get('source')) ? params.get('source') : 'live';
+  const source = guest ? 'demo' : ['live','demo','legacy'].includes(params.get('source')) ? params.get('source') : 'live';
   const go = (next, dataset = source) => setParams({ tab: next, source: dataset });
   const [liveMetrics,setLiveMetrics] = useState([]);
   const [loadedSource,setLoadedSource] = useState(null);
@@ -119,7 +120,7 @@ export default function ExperimentPage() {
   };
 
   const isRunning = experiment.status === 'running';
-  const hasData = liveMetrics.some(m => Number(m.exposures) > 0);
+  const hasData = (guest ? metrics : liveMetrics).some(m => Number(m.exposures) > 0);
   const totalWeight = variants.reduce((sum, v) => sum + Number(v.weight), 0);
   const readyToStart = variants.length >= 2 && totalWeight === 100 && variants.filter(v => v.is_control).length === 1;
 
@@ -161,6 +162,14 @@ export default function ExperimentPage() {
       <div hidden={tab !== 'demo'}><IntegrationSandbox key={experiment.id} experiment={experiment} variants={variants} isAdmin={isAdmin} onChanged={fetchData} onResults={() => go('results','demo')} /></div>
       {tab === 'examples' && <DemoStorefront experiment={experiment} variants={variants} isAdmin={isAdmin} onChanged={fetchData} onResults={() => go('results','demo')} />}
       {tab === 'results' && <>
+        {guest && <section className="card guest-guide">
+          <div><h3>Try the experiment</h3><p>Compare the two conversion rates below. Simulate another visitor in Sandbox or use Thompson Sampling to change this demo’s traffic split.</p></div>
+          <div className="trial-actions">
+            <button className="btn btn-secondary" onClick={() => go('demo')}>Open sandbox</button>
+            {experiment.mode === 'adaptive' && isRunning && <button className="btn btn-primary" disabled={optimizing || !hasData} onClick={handleOptimize}>{optimizing ? 'Running optimizer…' : 'Optimize demo traffic'}</button>}
+          </div>
+          {optimizeResult && <OptimizationResult beforeWeights={beforeWeights} afterWeights={optimizeResult.updated_weights || []} variants={variants} />}
+        </section>}
         {loadedSource !== source ? <div className="empty-state" role="status">Loading {source} results…</div> : <ExperimentResults key={`${experiment.id}-${source}`} experiment={experiment} metrics={metrics} source={source} onSource={value => go('results',value)} onRefresh={fetchData} onConnect={() => go('connect')} onDemo={() => go('demo')} onChanged={fetchData} isAdmin={isAdmin} />}
         {experiment.mode === 'adaptive' && isAdmin && isRunning && source === 'live' && <details className="advanced-options card"><summary>Advanced: update live traffic allocation</summary><p>Thompson Sampling uses only live visitor outcomes. Updating weights may reassign returning visitors. It is not a winner declaration.</p><button className="btn btn-primary" disabled={optimizing || !hasData} onClick={handleOptimize}>{optimizing ? 'Updating…' : hasData ? 'Recalculate live allocation' : 'Waiting for live outcomes'}</button>{optimizeResult && <OptimizationResult beforeWeights={beforeWeights} afterWeights={optimizeResult.updated_weights || []} variants={variants} />}</details>}
       </>}
