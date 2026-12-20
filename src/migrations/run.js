@@ -100,7 +100,7 @@ async function runMigrations() {
             }
             const result = await client.query(
                 `INSERT INTO users (email, password_hash, role)
-                 SELECT $1, $2, 'admin'
+                 SELECT $1::text, $2::text, 'admin'
                  WHERE NOT EXISTS (SELECT 1 FROM users WHERE lower(trim(email)) = $1)
                  ON CONFLICT (email) DO NOTHING RETURNING id`,
                 ['owner@experimenthub.local', ownerHash]
