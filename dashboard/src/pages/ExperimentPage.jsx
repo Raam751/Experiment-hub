@@ -131,45 +131,37 @@ export default function ExperimentPage() {
 
   return (
     <div className="container">
-      <button className="btn btn-secondary btn-sm" onClick={() => navigate('/workspace')} style={{ marginBottom: 20 }}>
-        ← Back to Experiments
-      </button>
-
-      {/* ---- Header Card ---- */}
-      <div className={tab === 'connect' ? 'experiment-heading connect-heading' : 'experiment-heading'}>
-        <div className="card-header">
-          <div>
-            <h1 className="page-title">{experiment.name}</h1>
-            {tab !== 'connect' && <><p style={{ color: 'var(--text-secondary)', marginTop: 4 }}>{experiment.hypothesis || experiment.description}</p>
-            <p className="text-muted">Goal: {experiment.goal} · {experiment.mode === 'adaptive' ? 'Adaptive allocation' : 'Fixed A/B test'}</p></>}
-          </div>
-          <span className={`badge badge-${experiment.status}`}>{experiment.status}</span>
-        </div>
-        {isAdmin && (
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            {(statusActions[experiment.status] || []).map(a => (
-              <button key={a.status} className={`btn ${a.cls} btn-sm`}
-                onClick={() => handleStatusChange(a.status)} disabled={actionLoading !== null || (experiment.status === 'draft' && !readyToStart)}>
-                {actionLoading === a.status ? <span className="spinner" /> : a.label}
-              </button>
-            ))}
-          </div>
-        )}
+      <div className="experiment-links">
+        <button className="btn btn-secondary btn-sm" onClick={() => navigate('/workspace')}>
+          ← Back to Experiments
+        </button>
+        <button className="text-button" onClick={() => go('examples')}>Examples<span> · optional UI previews</span></button>
       </div>
+      <header className="experiment-heading">
+        <h1 className="page-title">{experiment.name}</h1>
+        <div className="experiment-controls">
+          <span className={`badge badge-${experiment.status}`}>{experiment.status}</span>
+          {isAdmin && (statusActions[experiment.status] || []).map(a => (
+            <button key={a.status} className={`btn ${a.cls} btn-sm`}
+              onClick={() => handleStatusChange(a.status)} disabled={actionLoading !== null || (experiment.status === 'draft' && !readyToStart)}>
+              {actionLoading === a.status ? <span className="spinner" /> : a.label}
+            </button>
+          ))}
+        </div>
+      </header>
 
       {error && <div className="error-msg">{error} <span onClick={() => setError('')} style={{ cursor: 'pointer', float: 'right', fontWeight: 600 }}>✕</span></div>}
 
       <nav className="workflow-nav" aria-label="Experiment workflow">
         {[['setup','Define'],['connect','Connect'],['demo','Sandbox'],['results','Review results']].map(([value,label],i) => <button key={value} aria-current={tab === value ? 'step' : undefined} className={tab === value ? 'active' : ''} onClick={() => go(value)}><span>{i+1}</span>{label}</button>)}
       </nav>
-      {tab !== 'connect' && <button className="text-button" onClick={() => go('examples')}>Examples · optional UI previews</button>}
       {tab === 'connect' && <ExperimentIntegration experiment={experiment} variants={variants}
         metrics={connectionMetrics} onRefresh={fetchData} onSandbox={() => go('demo')} />}
       <div hidden={tab !== 'demo'}><IntegrationSandbox key={experiment.id} experiment={experiment} variants={variants} isAdmin={isAdmin} onChanged={fetchData} onResults={() => go('results','demo')} /></div>
       {tab === 'examples' && <DemoStorefront experiment={experiment} variants={variants} isAdmin={isAdmin} onChanged={fetchData} onResults={() => go('results','demo')} />}
       {tab === 'results' && <>
         {guest && <section className="card guest-guide">
-          <div><h3>Try the experiment</h3><p>Compare the two conversion rates below. Simulate another visitor in Sandbox or use Thompson Sampling to change this demo’s traffic split.</p></div>
+          <div><h3>Try the experiment</h3><p>Compare conversion rates below or simulate another visitor in Sandbox.</p></div>
           <div className="trial-actions">
             <button className="btn btn-secondary" onClick={() => go('demo')}>Open sandbox</button>
             {experiment.mode === 'adaptive' && isRunning && <button className="btn btn-primary" disabled={optimizing || !hasData} onClick={handleOptimize}>{optimizing ? 'Running optimizer…' : 'Optimize demo traffic'}</button>}
@@ -180,7 +172,7 @@ export default function ExperimentPage() {
         {experiment.mode === 'adaptive' && isAdmin && isRunning && source === 'live' && <details className="advanced-options card"><summary>Advanced: update live traffic allocation</summary><p>Thompson Sampling uses only live visitor outcomes. Updating weights may reassign returning visitors. It is not a winner declaration.</p><button className="btn btn-primary" disabled={optimizing || !hasData} onClick={handleOptimize}>{optimizing ? 'Updating…' : hasData ? 'Recalculate live allocation' : 'Waiting for live outcomes'}</button>{optimizeResult && <OptimizationResult beforeWeights={beforeWeights} afterWeights={optimizeResult.updated_weights || []} variants={variants} />}</details>}
       </>}
       {tab === 'setup' && <>
-        <div className="section-heading"><div><div className="eyebrow">DEFINE THE COMPARISON</div><h2>One change. One measurable outcome.</h2><p>{experiment.hypothesis || 'This older experiment has no recorded hypothesis.'}</p></div></div>
+        <div className="section-heading"><div><div className="eyebrow">{experiment.mode === 'adaptive' ? 'Adaptive allocation' : 'Fixed A/B test'}</div><h2>Hypothesis</h2><p>{experiment.hypothesis || experiment.description || 'This older experiment has no recorded hypothesis.'}</p></div></div>
         <div className="setup-notice"><strong>{experiment.status === 'draft' ? readyToStart ? 'Ready to connect and try' : 'Complete your allocation' : 'Experiment configuration is locked'}</strong><p>{variants.length} variants · {totalWeight}% allocated · Goal: {experiment.goal}. Starting requires at least two variants, one control, and exactly 100% allocation.</p></div>
         <div className="card"><h3>Conversion definition</h3><p>{experiment.conversion_definition || 'No detailed definition supplied for this older experiment. Confirm the success condition before integrating.'}</p></div>
         {variants.length > 0 && <TrafficBar variants={variants} />}
