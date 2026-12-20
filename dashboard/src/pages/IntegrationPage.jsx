@@ -88,7 +88,7 @@ function TryItPanel() {
       <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: 20 }}>
         For local APIs without a runtime key. For protected APIs, use the server SDK. Reusing the same visitor ID gives the same assignment while weights stay fixed.
       </p>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr auto', gap: 12, alignItems: 'end' }}>
+      <div className="playground-fields">
         <div className="form-group" style={{ marginBottom: 0 }}>
           <label className="form-label">Experiment ID</label>
           <input className="form-input" value={experimentId} onChange={e => setExperimentId(e.target.value)} placeholder="e.g. 1" />
@@ -260,7 +260,7 @@ curl -X POST ${API_BASE}/events \\
       <div className="section">
         <div className="section-label">Integration Flow</div>
         <div className="card" style={{ padding: 24 }}>
-          <div style={{ display: 'flex', gap: 0, alignItems: 'stretch' }}>
+          <div className="guide-steps">
             {[
               { step: '1', title: 'Request Assignment', desc: 'Your app sends user_id to the assign endpoint' },
               { step: '2', title: 'Deterministic Hash', desc: 'SHA-256 hash maps the user to a bucket (0-99)' },
@@ -270,7 +270,7 @@ curl -X POST ${API_BASE}/events \\
             ].map((s, i) => (
               <div key={s.step} style={{ flex: 1, textAlign: 'center', position: 'relative', padding: '0 12px' }}>
                 <div style={{ width: 36, height: 36, borderRadius: '50%', background: 'var(--accent)', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: '0.9rem', margin: '0 auto 12px' }}>{s.step}</div>
-                {i < 4 && <div style={{ position: 'absolute', top: 18, left: '60%', right: '-40%', height: 2, background: 'var(--border)' }} />}
+                {i < 4 && <div className="guide-connector" style={{ position: 'absolute', top: 18, left: '60%', right: '-40%', height: 2, background: 'var(--border)' }} />}
                 <div style={{ fontWeight: 600, fontSize: '0.85rem', marginBottom: 4 }}>{s.title}</div>
                 <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', lineHeight: 1.4 }}>{s.desc}</div>
               </div>

@@ -1,5 +1,5 @@
 import PropTypes from 'prop-types';
-const COLORS = ['#0d7377', '#16a34a', '#d97706', '#dc2626', '#2563eb', '#2196aa'];
+const COLORS = ['var(--accent)', 'var(--seal)', '#d97706', '#dc2626', '#2563eb', '#2196aa'];
 
 export default function TrafficBar({ variants }) {
   if (!variants || variants.length === 0) return null;

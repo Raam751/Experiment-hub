@@ -1,20 +1,20 @@
 """Integration checks for a locally running stack. Creates isolated test experiments.
 Run: WORKFLOW_API=http://127.0.0.1:3300 python3 tests/workflow_smoke.py
 """
-import json, os, uuid, urllib.request, urllib.error, urllib.parse
+import http.cookiejar, json, os, uuid, urllib.request, urllib.error, urllib.parse
 base = os.environ.get('WORKFLOW_API', 'http://127.0.0.1:3300')
 assert urllib.parse.urlparse(base).hostname in ('localhost','127.0.0.1'), 'Only run this against a local test stack'
-token = None
+client = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
 
 def req(path, method='GET', data=None, expected=200, internal=False):
     headers = {'Content-Type':'application/json'}
-    if token: headers['Authorization'] = 'Bearer '+token
+    headers['X-ExperimentHub-Request'] = '1'
     if os.environ.get('RUNTIME_API_KEY') and (path.endswith('/assign') or path == '/events'):
         headers['X-API-Key'] = os.environ['RUNTIME_API_KEY']
     if internal: headers['X-API-Key'] = os.environ.get('BANDIT_API_KEY','workflow-local-key')
     request = urllib.request.Request(base+path, data=json.dumps(data).encode() if data is not None else None, headers=headers, method=method)
     try:
-        with urllib.request.urlopen(request, timeout=30) as response: status=response.status; raw=response.read()
+        with client.open(request, timeout=30) as response: status=response.status; raw=response.read()
     except urllib.error.HTTPError as error: status=error.code; raw=error.read()
     assert status == expected, (path, status, raw)
     return json.loads(raw) if raw else None
@@ -29,10 +29,12 @@ def totals(eid, source):
 def create(mode='fixed'):
     return req('/experiments','POST',{'name':'Workflow check '+str(uuid.uuid4())[:8], 'hypothesis':'Clearer copy increases purchases', 'goal':'Payment completed','conversion_definition':'Payment provider confirms success','demo_template':'generic','mode':mode,'variants':[{'name':'Existing payment','description':'Three steps','implementation_key':'payment_old'},{'name':'Candidate payment','description':'One step','implementation_key':'payment_new'}]},201)['id']
 
-token=req('/auth/login','POST',{
+req('/auth/me',expected=401)
+signed_in=req('/auth/login','POST',{
     'email':os.environ.get('BOOTSTRAP_ADMIN_EMAIL','admin@experiment.io'),
     'password':os.environ.get('BOOTSTRAP_ADMIN_PASSWORD','Admin123')
-})['token']
+})
+assert set(signed_in) == {'user'} and req('/auth/me') == signed_in
 eid=create()
 variants=req(f'/experiments/{eid}/variants')
 assert len(variants)==2 and sum(v['weight'] for v in variants)==100 and sum(v['is_control'] for v in variants)==1
@@ -102,4 +104,7 @@ req(f'/experiments/{adaptive}/status','PATCH',{'status':'ended'})
 # A draft that contains demo events can be deleted without FK errors.
 draft=create();req(f'/experiments/{draft}/demo/visit','POST',{'user_id':'delete-check'})
 req(f'/experiments/{draft}','DELETE',expected=204)
-print('PASS: atomic setup, generic metadata persistence/editing, isolated assignment/exposure/conversion/simulation, event deduplication, matched exposures, fixed-mode guards, live-only adaptive optimization, pause/end guards, decision persistence, draft cleanup')
+req('/auth/logout','POST',expected=204)
+req('/auth/me',expected=401)
+req('/experiments',expected=401)
+print('PASS: cookie login and logout, atomic setup, generic metadata persistence/editing, isolated assignment/exposure/conversion/simulation, event deduplication, matched exposures, fixed-mode guards, live-only adaptive optimization, pause/end guards, decision persistence, draft cleanup')

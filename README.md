@@ -62,7 +62,7 @@ For example, GitGuru uses `lesson_terminal` to start with a command prompt and `
 - Monthly full-rollout impact scenarios from the observed rate difference and user-entered eligible traffic, explicitly separated from evidence of significance.
 - Observed conversion rates, relative lift, and descriptive 95% Wilson intervals for fixed tests.
 - Live-only adaptive allocation through a Node → Python → Node callback, with transactional weight updates and cache invalidation.
-- JWT authentication and admin/viewer roles. New registrations receive viewer access.
+- HTTP-only session cookies and admin/viewer roles. When registration is enabled, new accounts receive viewer access.
 
 Only binary conversion outcomes are supported. Preference ratings, revenue, purchase quantity, duration metrics, campaign delivery, automatic open tracking, and cross-device attribution are not implemented. The developer must implement the experiences and emit valid events.
 
@@ -82,7 +82,7 @@ Open [http://localhost](http://localhost).
 
 **Seeded local login:** `admin@experiment.io` / `Admin123`.
 
-The seed command resets the demo admin password and updates demo experiments. Use it only for a disposable local demo database, not to repair an existing production login. These credentials are not guaranteed to exist on a hosted deployment.
+Use the seed command only with a disposable local database. It resets the demo admin password and updates sample experiments. Demo access requires `NODE_ENV=development` or `test` outside Render. Production blocks the demo account even if it already exists in the database.
 
 Default ports: dashboard **80**, API **3000**, optimizer **8000**, PostgreSQL **5432**, Redis **6379**. If the application ports are occupied, choose alternatives consistently:
 
@@ -114,7 +114,7 @@ cp .env.example .env
 npm ci
 ```
 
-Edit `src/.env` for your database URL, JWT secret, and service configuration. Then:
+Set the local database URL and service addresses in `src/.env`. Keep `NODE_ENV=development` for a local demo.
 
 ```bash
 npm run migrate
@@ -165,7 +165,7 @@ npm run build --prefix dashboard
 python -m pytest bandit-service -q
 ```
 
-The current suites contain 69 backend tests, 8 frontend calculation tests, and 15 Python tests. Browser walkthroughs are manual; they are not a browser automation test suite.
+The suites include 76 backend tests, 10 dashboard tests and 15 Python tests. Browser walkthroughs are manual.
 
 With the default Docker stack running and seeded, run the end-to-end API check:
 
@@ -177,11 +177,22 @@ python3 tests/workflow_smoke.py
 
 Adjust the port and shared key for a different local setup. This test refuses non-local URLs. It creates test experiments and verifies setup, demo isolation, duplicate handling, lifecycle guards, fixed/adaptive restrictions, the Python callback, decision persistence, and draft cleanup. Some completed test experiments remain visible afterward.
 
+### Session integration tests
+
+Create a disposable local PostgreSQL database named `sessioncheck` and set `SESSION_TEST_DATABASE_URL` to its local connection URL. The following commands seed that database in development mode and run the API in production mode on loopback. They check demo lockout, session rotation, current roles, request origin checks, timeouts and logout in both cookie configurations.
+
+```bash
+DATABASE_URL="${SESSION_TEST_DATABASE_URL:?}" NODE_ENV=development npm run migrate --prefix src
+DATABASE_URL="$SESSION_TEST_DATABASE_URL" NODE_ENV=development npm run seed --prefix src
+SESSION_CROSS_SITE=false node tests/session_smoke.cjs
+SESSION_CROSS_SITE=true node tests/session_smoke.cjs
+```
+
 ## Architecture
 
 ```text
 React dashboard                         Your website's backend
-  JWT / admin or viewer                   Runtime API key
+  Cookie / admin or viewer                   Runtime API key
           │                                      │
           └─────────── Express API ────────────────┘
                          │       │
@@ -197,7 +208,7 @@ React dashboard                         Your website's backend
                   Express API → transaction → cache invalidation
 ```
 
-**Stack:** React, Vite, React Router, Express, PostgreSQL with parameterized SQL, Redis, JWT/bcrypt, FastAPI, NumPy, SciPy, nginx, and Docker Compose.
+**Stack:** React, Vite, React Router, Express, PostgreSQL with parameterized SQL, Redis, bcrypt, FastAPI, NumPy, SciPy, nginx, and Docker Compose.
 
 ### Assignment
 
@@ -211,7 +222,7 @@ A live event identifies an experiment, variant, visitor, and `exposure` or `conv
 
 New events are deduplicated by experiment + variant + visitor + type + source. Each exposed visitor can convert once per variant and dataset. Metrics count these visitor–variant outcomes and persist aggregates in a metrics table. The dashboard currently requests recomputation when loading or refreshing results; this is not a streaming analytics pipeline.
 
-Demo endpoints require an admin JWT and write only `demo` events. The runtime endpoint rejects attempts to label incoming events as demo data. Adaptive optimization reads only live aggregates.
+Demo endpoints require an admin session and write only `demo` events. The runtime endpoint rejects attempts to label incoming events as demo data. Adaptive optimization reads only live aggregates.
 
 ### Adaptive allocation
 
@@ -219,9 +230,15 @@ For each variant, Python samples from `Beta(1 + conversions, 1 + exposures - con
 
 The callback checks that the experiment is running and adaptive, validates a complete allocation, updates weights in a transaction, and invalidates cached configuration. This suggests traffic allocation; it does not establish statistical significance or automatically ship a winner.
 
+### Dashboard sessions
+
+`POST /auth/login` returns the user and sets an HTTP-only session cookie. PostgreSQL stores a digest of the random session ID. The dashboard uses `GET /auth/me` to restore the session and `POST /auth/logout` to revoke it. Dashboard requests include credentials and the header `X-ExperimentHub-Request: 1`. SDK requests continue to use the runtime key.
+
+The API checks the current database role on each authenticated request. Sessions expire after 30 minutes without an authenticated request or eight hours from sign-in, whichever comes first. Tabs in the same browser profile can share a session. Sign out before handing over a shared device.
+
 ## Deploy on Render
 
-**Existing backend.** The [dashboard-only Blueprint](deploy/dashboard.render.yaml) builds the React app against the existing ExperimentHub API. For your own backend, change `VITE_API_URL` before deploying. Add the dashboard origin to the API's `FRONTEND_URL` and set `DISABLE_REGISTRATION=true` on a private workspace. Specify `RUNTIME_API_KEY` on the API and keep the same key on your application server. This option reuses backend accounts, experiments and storage.
+**Existing backend.** The [dashboard-only Blueprint](deploy/dashboard.render.yaml) builds the React app against the existing ExperimentHub API. For your own backend, change `VITE_API_URL` before deploying. Set the API cookie and origin settings below. For private workspaces set `DISABLE_REGISTRATION=true` on the API and `VITE_DISABLE_REGISTRATION=true` when building the dashboard. Specify `RUNTIME_API_KEY` on the API and keep the same key on your application server. This option reuses backend accounts, experiments and storage.
 
 **New backend.** Use the following option to create an independent workspace.
 
@@ -237,9 +254,10 @@ The callback checks that the experiment is running and adaptive, validates a com
 
 The Node API reads `src/.env`; the dashboard reads Vite environment variables at build time. Python reads process environment variables.
 
-- **Node:** `DATABASE_URL`, `JWT_SECRET`, `JWT_EXPIRY`, `FRONTEND_URL`, optional `REDIS_URL`, `BANDIT_SERVICE_URL`, `BANDIT_API_KEY`, and `RUNTIME_API_KEY`.
+- **Node:** `NODE_ENV=production`, `DATABASE_URL`, `FRONTEND_URL`, optional `REDIS_URL`, `BANDIT_SERVICE_URL`, `BANDIT_API_KEY`, and `RUNTIME_API_KEY`.
+- **Session cookies** use HTTPS, `HttpOnly`, `Secure`, `Path=/` and `SameSite=Strict` in production. Prefer a same-origin `/api` proxy. For separate origins, set `FRONTEND_URL` to the exact HTTPS dashboard origin without a trailing slash. Separate multiple allowed origins with commas. If the dashboard and API are on different sites, also set `SESSION_CROSS_SITE=true` on the API to use `SameSite=None` and `Partitioned`. Verify login in your target browsers because cross-site cookie restrictions vary.
 - **Python:** the same `BANDIT_API_KEY` and a `NODE_SERVICE_URL` reachable from the Python service.
-- **Dashboard:** `VITE_API_URL`, pointing to the public HTTPS API for a separately hosted frontend. The Docker build uses `/api` through nginx. A plain Vercel deployment needs the API URL configured; `/api` alone has no backend unless a proxy is provided.
+- **Dashboard:** `VITE_API_URL`, pointing to the public HTTPS API for a separately hosted frontend. The Docker build uses `/api` through nginx. The [Vercel configuration](dashboard/vercel.json) proxies dashboard requests through `/api` for the existing Render backend and keeps the public URL in SDK examples. For a fork, replace both occurrences of the Render API URL in that file with your own backend and set `VITE_API_URL` to match.
 - **Database TLS:** use the provider's URL configuration or `DATABASE_SSL=true`. Certificate verification defaults to enabled. Local Docker PostgreSQL uses no TLS.
 - **Reverse proxy:** set `TRUST_PROXY` to the known proxy hop count for your host so rate limiting identifies clients correctly.
 
@@ -247,14 +265,14 @@ Runtime assignment and event routes are open when `RUNTIME_API_KEY` is unset. Co
 
 ### Upgrading to this workflow
 
-1. Back up the deployment database and review the environment configuration.
-2. Apply migrations through **009_generic_experiments.sql** before serving requests with the updated API.
-3. Deploy the compatible Node API and Python service, then rebuild the dashboard with its API URL.
-4. Verify login, experiment creation, source isolation, and live tracking with a test experiment.
+1. Back up the database and confirm you can sign in as an admin with an email other than `admin@experiment.io`. Bootstrap creates an owner only on an empty database.
+2. Apply migrations through **010_dashboard_sessions.sql** before serving requests with the updated API. This adds the session table and preserves existing users and experiments.
+3. Release the API and dashboard together. Old bearer tokens will stop working and everyone must sign in again. Check that the API URL, dashboard origins and cookie settings agree.
+4. Verify sign-in, reload, sign-out and denial of signed-out access. Check experiment creation, source isolation and live tracking with a test experiment.
 
 Migration 007 preserves existing events and snapshots as `legacy`, because their origin cannot be inferred reliably. Historical results remain accessible. Existing experiments become fixed-mode tests and retain their current weights. The migration does not create an admin account. Migration 008 adds optional demo patterns. Migration 009 adds conversion definitions, experience descriptions, and developer mapping keys; it preserves existing experiments and makes new API defaults generic. Older records have empty descriptions/definitions rather than fabricated ones.
 
-`/health` checks API liveness. `/ready` checks database access and the users table; it does **not** prove all migrations are applied or that the optimizer is available.
+`/health` checks API liveness. `/ready` checks access to the dashboard session table. Check other migrations and the optimizer separately.
 
 ## Scope and limitations
 

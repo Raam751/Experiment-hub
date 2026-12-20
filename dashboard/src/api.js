@@ -1,62 +1,17 @@
-export const API_BASE = (import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:3000' : '/api')).replace(/\/$/, '');
+export const API_BASE = (import.meta.env?.VITE_API_URL || (import.meta.env?.DEV ? 'http://localhost:3000' : '/api')).replace(/\/$/, '');
 
-function decodeTokenPayload(token) {
-  try {
-    const base64Url = token.split('.')[1];
-    const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
-    return JSON.parse(atob(base64));
-  } catch {
-    return null;
-  }
-}
+// A same-origin dashboard proxy keeps cookies first-party. SDK examples use the public API.
+const dashboardBase = import.meta.env?.VITE_DASHBOARD_API_URL || API_BASE;
 
-function isTokenExpired(token) {
-  const payload = decodeTokenPayload(token);
-  if (!payload || !payload.exp) return true;
-  return payload.exp * 1000 < Date.now();
-}
-
-function getToken() {
-  return localStorage.getItem('token');
-}
-
-export function setToken(token) {
-  localStorage.setItem('token', token);
-}
-
-export function clearToken() {
-  localStorage.removeItem('token');
-}
-
-export function isLoggedIn() {
-  const token = getToken();
-  if (!token) return false;
-  if (isTokenExpired(token)) {
-    clearToken();
-    return false;
-  }
-  return true;
-}
-
-export function getStoredUser() {
-  const token = getToken();
-  if (!token || isTokenExpired(token)) {
-    clearToken();
-    return null;
-  }
-  const payload = decodeTokenPayload(token);
-  if (!payload) return null;
-  return { id: payload.id, email: payload.email, role: payload.role };
-}
+// Remove credentials left behind by earlier dashboard versions. Never read or reuse them.
+try { window.localStorage.removeItem('token'); } catch { /* storage may be disabled */ }
 
 async function request(path, options = {}) {
-  const headers = { 'Content-Type': 'application/json', ...options.headers };
-  const token = getToken();
-  if (token) headers['Authorization'] = `Bearer ${token}`;
+  const headers = { 'Content-Type': 'application/json', 'X-ExperimentHub-Request': '1' };
 
   let res;
   try {
-    res = await fetch(`${API_BASE}${path}`, { ...options, headers, signal: AbortSignal.timeout(45000) });
+    res = await fetch(`${dashboardBase}${path}`, { ...options, headers, credentials: 'include', redirect: 'error', signal: AbortSignal.timeout(45000) });
   } catch (error) {
     throw new Error(error.name === 'TimeoutError'
       ? 'The API took too long to respond. It may be waking up; please retry.'
@@ -72,14 +27,9 @@ async function request(path, options = {}) {
     data = {};
   }
 
-  const isAuthBypass =
-    path === '/auth/login' ||
-    path === '/auth/register' ||
-    path.startsWith('/auth/register'); // tolerate query strings if any
-
-  if (res.status === 401 && !isAuthBypass) {
-    clearToken();
-    window.location.href = '/login';
+  if (res.status === 401 && path === '/auth/me') return { user: null };
+  if (res.status === 401 && !path.startsWith('/auth/')) {
+    window.dispatchEvent(new Event('session-expired'));
     throw new Error('Session expired. Please log in again.');
   }
 
@@ -88,6 +38,9 @@ async function request(path, options = {}) {
 }
 
 // Auth
+export const getSession = async () => (await request('/auth/me')).user;
+export const logout = () => request('/auth/logout', { method: 'POST' });
+
 export const login = (email, password) =>
   request('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
 

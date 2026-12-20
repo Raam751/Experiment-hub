@@ -1,51 +1,45 @@
-import { Outlet, useNavigate, useLocation } from 'react-router-dom';
-import { clearToken } from '../api';
-import { useUser } from '../contexts/userHooks';
+import { Link, Outlet, useNavigate, useLocation } from 'react-router-dom';
+import { useState } from 'react';
+import { useSession } from '../contexts/userHooks';
+import Brand from './Brand';
 
 export default function Layout() {
   const navigate = useNavigate();
-  const location = useLocation();
-  const user = useUser();
+  const { pathname } = useLocation();
+  const { user, signOut } = useSession();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const guide = pathname === '/integration';
 
-  const handleLogout = () => {
-    clearToken();
-    navigate('/login', { replace: true });
+  const handleLogout = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      await signOut();
+      navigate('/login', { replace: true });
+    } catch {
+      setBusy(false);
+      setError('Sign out failed. Your session may still be active. Please retry.');
+    }
   };
-
-  const navLinks = [
-    { path: '/workspace', label: 'Experiments' },
-    { path: '/integration', label: 'API guide' },
-  ];
 
   return (
     <>
-      <nav className="navbar">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 28 }}>
-          <span className="navbar-brand" onClick={() => navigate('/')} style={{ cursor: 'pointer' }}>
-            ExperimentHub
-          </span>
-          <div className="navbar-links">
-            {navLinks.map(link => (
-              <button key={link.path}
-                className={`navbar-link${location.pathname === link.path ? ' active' : ''}`}
-                onClick={() => navigate(link.path)}>
-                {link.label}
-              </button>
-            ))}
-          </div>
-        </div>
+      <header className="navbar">
+        <Brand/>
+        <nav className="navbar-links" aria-label="Workspace">
+          <Link to="/workspace" aria-current={!guide ? 'page' : undefined}>Experiments</Link>
+          <Link to="/integration" aria-current={guide ? 'page' : undefined}>API guide</Link>
+        </nav>
         <div className="navbar-actions">
-          {user && (
-            <span className="navbar-user">
-              {user.email}
-              <span className={`navbar-role-badge role-${user.role}`}>{user.role}</span>
-            </span>
-          )}
-          <button id="logout-btn" className="btn btn-secondary btn-sm" onClick={handleLogout}>
-            Logout
-          </button>
+          {user && <span className="navbar-user">
+            <span>{user.email}</span>
+            <span className="navbar-role-badge">{user.role}</span>
+          </span>}
+          <button id="logout-btn" disabled={busy} className="btn btn-secondary btn-sm" onClick={handleLogout}>Sign out</button>
         </div>
-      </nav>
+      </header>
+      {error && <p role="alert" className="error-msg">{error}</p>}
       <Outlet />
     </>
   );

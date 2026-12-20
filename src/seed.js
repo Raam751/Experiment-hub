@@ -1,4 +1,9 @@
 require('dotenv').config();
+const { local } = require('./configs/environment');
+if (!local) {
+    console.error('Demo seed is disabled outside local development and testing.');
+    process.exit(1);
+}
 const bcrypt = require('bcrypt');
 const { pool } = require('./configs/db');
 const logger = require('./configs/logger');
@@ -18,7 +23,7 @@ async function seed() {
             [passwordHash]
         );
         const adminId = userResult.rows[0].id;
-        logger.info(`Admin user created/updated (id: ${adminId}, email: admin@experiment.io, password: Admin123)`);
+        logger.info(`Local demo admin prepared (id: ${adminId})`);
 
         // 2. Create a running experiment with variants and events
         const exp1 = await client.query(
@@ -97,7 +102,6 @@ async function seed() {
 
         await client.query('COMMIT');
         logger.info('Seed data inserted successfully');
-        logger.info('Login with: admin@experiment.io / Admin123');
     } catch (err) {
         await client.query('ROLLBACK');
         logger.error({ err }, 'Seed failed');

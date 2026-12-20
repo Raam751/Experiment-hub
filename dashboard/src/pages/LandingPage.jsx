@@ -1,14 +1,90 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import Brand from '../components/Brand';
+import { useUser } from '../contexts/userHooks';
 import './LandingPage.css';
 
+function Arrow() {
+  return <svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M4 12h16m-7-7 7 7-7 7"/>
+  </svg>;
+}
+
+const steps = [
+  ['Define your test', 'Choose two experiences and the action that counts as success.',
+    <path key="split" d="M8 24h7c9 0 7-12 16-12h9m-5-5 5 5-5 5M15 24c9 0 7 12 16 12h9m-5-5 5 5-5 5"/>],
+  ['Connect your app', 'Use the SDK to assign visitors and record what they see.',
+    <path key="code" d="m15 13-11 11 11 11m18-22 11 11-11 11M28 6l-8 36"/>],
+  ['Compare outcomes', 'See conversion rates side by side and record your decision.',
+    <path key="chart" d="M6 6v35h36M14 34v-9m10 9V18m10 16V10"/>],
+];
+
+const cases = [
+  { label: 'Checkout', question: 'Will a shorter form lead to more purchases?', metric: 'Completed payments', names: ['Full checkout form', 'Mobile number only'], counts: [287, 318] },
+  { label: 'Onboarding', question: 'Does a guided start help learners finish a lesson?', metric: 'First lessons completed', names: ['Course catalogue', 'Guided first lesson'], counts: [153, 201] },
+  { label: 'Streaming', question: 'Which thumbnail gets more viewers to press play?', metric: 'Videos started', names: ['Landscape artwork', 'Character close-up'], counts: [128, 111] },
+];
+
 export default function LandingPage() {
+  const [example, setExample] = useState(cases[0]);
+  const [menu, setMenu] = useState(false);
+  const signedIn = Boolean(useUser());
   return <div className="landing">
-    <header className="landing-nav"><Link className="landing-brand" to="/"><span className="brand-glyph">◒</span> ExperimentHub</Link><nav aria-label="Main navigation"><a href="#platform">Platform</a><a href="#workflow">How it works</a><Link to="/integration">Developer guide</Link></nav><Link className="landing-small-cta" to="/workspace">Open workspace ↗</Link></header>
+    <header className="landing-nav">
+      <Brand/>
+      <nav id="site-links" className={menu ? 'open' : ''} aria-label="Main navigation" onClick={() => setMenu(false)}>
+        <a href="#workflow">How it works</a>
+        <a href="#examples">Examples</a>
+        <a href="https://github.com/Raam751/Experiment-hub/tree/main/sdk/javascript">Developer guide <span aria-hidden="true">↗</span></a>
+      </nav>
+      <Link className="nav-action" to={signedIn ? '/workspace' : '/login'}>{signedIn ? 'Workspace' : 'Sign in'} <Arrow/></Link>
+      <button className="mobile-nav" aria-controls="site-links" aria-expanded={menu} onClick={() => setMenu(!menu)} aria-label="Menu">
+        <svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d={menu ? 'M4 4l16 16M4 20 20 4' : 'M2 8h20M2 16h20'}/></svg>
+      </button>
+    </header>
     <main>
-      <section className="landing-hero"><div className="landing-kicker"><span /> SMALL CHANGES. MEASURABLE OUTCOMES.</div><h1>Your next big idea.<br/><span>Put it to the test.</span></h1><p>Turn product questions into experiments.<br/>Compare experiences, follow real outcomes, and decide with evidence.</p><div className="landing-actions"><Link className="landing-primary" to="/workspace">Start experimenting <span>↗</span></Link><a className="landing-secondary" href="#workflow">See how it works ↓</a></div><div className="hero-art" role="img" aria-label="Abstract teal sculpture surrounded by illustrative experiment cards"><div className="orbit orbit-one"/><div className="orbit orbit-two"/><div className="sculpture">{Array.from({length:36},(_,i)=><span key={i} style={{'--i':i}} />)}</div><div className="art-shadow"/><div className="floating-card allocation-card"><small>EXPERIMENT DESIGN</small><strong>One question. Two possibilities.</strong><div className="allocation-bars"><span>A · 50%</span><span>B · 50%</span></div><footer>Fixed allocation <span>● Ready to explore</span></footer></div><div className="floating-card signal-card"><small>FOLLOW THE SIGNAL</small><div className="signal-bars">{[28,46,38,66,55,85,72,100].map((v,i)=><i key={i} style={{height:v+'%'}} />)}</div><footer>Exposure → Conversion</footer></div><div className="floating-card event-card"><span className="event-check">✓</span><div><small>KEEP THE EVIDENCE CLEAN</small><strong>Demo ≠ live traffic</strong></div></div><span className="art-caption">Illustrative design · not experiment results</span></div></section>
-      <section id="platform" className="landing-platform"><div className="landing-section-heading"><span className="landing-kicker">BUILT AROUND YOUR QUESTION</span><h2>Different experiences.<br/>One clear workflow.</h2><p>A payment flow, a thumbnail, a navigation menu.<br/>You define the change. Your product brings it to life.</p></div><div className="landing-usecases">{[['01','Less friction','Compare a full checkout form with a shorter one. Measure successful payments.','↗'],['02','More discovery','Explore different navigation or artwork. Measure the action that matters.','◎'],['03','Clearer decisions','Separate practice traffic from live evidence. Keep uncertainty in view.','⌁']].map(([n,title,body,icon])=><article key={n}><div className="usecase-top"><span>{n}</span><b>{icon}</b></div><h3>{title}</h3><p>{body}</p></article>)}</div></section>
-      <section id="workflow" className="landing-workflow"><div><span className="landing-kicker">FROM QUESTION TO EVIDENCE</span><h2>Make the next move<br/>an informed one.</h2><Link className="landing-primary" to="/experiments/new">Build an experiment ↗</Link></div><ol>{[['Define','Describe the experiences and precisely what counts as success.'],['Connect','Map variants to your product and instrument exposure and conversion.'],['Validate','Trace the lifecycle in an isolated integration sandbox.'],['Learn','Review observed outcomes and document your decision.']].map(([title,body],i)=><li key={title}><span>0{i+1}</span><div><h3>{title}</h3><p>{body}</p></div></li>)}</ol></section>
-      <section className="landing-closing"><span className="landing-kicker">LESS GUESSWORK. MORE LEARNING.</span><h2>What will you test next?</h2><Link className="landing-primary" to="/workspace">Open your workspace ↗</Link><p>Developer integration required. No automatic winner selection.</p></section>
-    </main><footer className="landing-footer"><Link className="landing-brand" to="/">◒ ExperimentHub</Link><span>Built for curious product teams.</span><Link to="/login">Sign in ↗</Link></footer>
+      <section className="landing-hero">
+        <div className="print-art" aria-hidden="true" />
+        <div className="hero-content">
+          <div className="print-label">A/B testing platform</div>
+          <h1>Two versions.<br/><em>One decision.</em></h1>
+          <p>Run A/B tests on your product, track real conversions, and see which experience works better.</p>
+          <div className="hero-actions">
+            <Link className="ink-action" to="/workspace">Open workspace <Arrow/></Link>
+            <a className="learn-link" href="#examples">See an example <Arrow/></a>
+          </div>
+        </div>
+      </section>
+      <section className="landing-steps" id="workflow" aria-label="How it works">
+        {steps.map(([title, body, drawing]) => <article key={title}>
+          <svg width="40" height="40" viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{drawing}</svg>
+          <div><h2>{title}</h2><p>{body}</p></div>
+        </article>)}
+      </section>
+      <section className="print-examples" id="examples">
+        <div>
+          <div className="print-label">Example experiments</div>
+          <h2>What would you test?</h2>
+          <div className="example-switch" role="group" aria-label="Choose an example">
+            {cases.map(item => <button type="button" key={item.label} aria-pressed={item === example} onClick={() => setExample(item)}>{item.label}</button>)}
+          </div>
+          <p>Every example uses simulated data from 1,000 visitors split evenly between two versions.</p>
+        </div>
+        <article aria-live="polite">
+          <h3>{example.question}</h3>
+          <p>{example.metric} per 500 visitors</p>
+          {example.names.map((name,i) => <div key={name} className="example-bar">
+            <div><strong>{i === 0 ? 'A' : 'B'}</strong> {name} <b>{example.counts[i]} · {(example.counts[i]/5).toFixed(1)}%</b></div>
+            <div><span style={{width: example.counts[i]/5+'%'}}/></div>
+          </div>)}
+        </article>
+      </section>
+    </main>
+    <footer className="landing-footer">
+      <Brand/>
+      <a className="art-credit" href="https://www.metmuseum.org/art/collection/search/45434">After Hokusai’s <i>The Great Wave</i> · The Met</a>
+      <a href="https://github.com/Raam751/Experiment-hub">GitHub ↗</a>
+      <Link to="/workspace">Open workspace <Arrow/></Link>
+    </footer>
   </div>;
 }

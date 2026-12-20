@@ -1,13 +1,8 @@
 const bcrypt = require('bcrypt');
-const jwt = require('jsonwebtoken');
 
 // Mock the user repository before requiring the service
 jest.mock('../repositories/user.repository');
 const userRepository = require('../repositories/user.repository');
-
-// Set env vars for JWT
-process.env.JWT_SECRET = 'test-secret';
-process.env.JWT_EXPIRY = '1h';
 
 const authService = require('../services/auth.service');
 
@@ -92,7 +87,7 @@ describe('Auth Service', () => {
                 .rejects.toThrow('Invalid email or password');
         });
 
-        test('returns JWT token on success', async () => {
+        test('returns only the public user fields on success', async () => {
             const hash = await bcrypt.hash('correct', 10);
             userRepository.findByEmail.mockResolvedValue({
                 id: 1, email: 'user@test.com', password_hash: hash, role: 'admin'
@@ -100,13 +95,7 @@ describe('Auth Service', () => {
 
             const result = await authService.login('user@test.com', 'correct');
 
-            expect(result.token).toBeDefined();
-            expect(result.user.email).toBe('user@test.com');
-            expect(result.user.role).toBe('admin');
-
-            const decoded = jwt.verify(result.token, process.env.JWT_SECRET);
-            expect(decoded.id).toBe(1);
-            expect(decoded.email).toBe('user@test.com');
+            expect(result).toEqual({ id: 1, email: 'user@test.com', role: 'admin' });
         });
     });
 });

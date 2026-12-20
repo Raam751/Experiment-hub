@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { getExperiments, getExperimentStats, deleteExperiment } from '../api';
 import { useIsAdmin } from '../contexts/userHooks';
 
@@ -15,7 +15,7 @@ export default function DashboardPage() {
   const [statusFilter, setStatusFilter] = useState('all');
   const filtered = experiments.filter(exp =>
     (statusFilter === 'all' || exp.status === statusFilter) &&
-    `${exp.name} ${exp.description || ''}`.toLowerCase().includes(query.toLowerCase()));
+    `${exp.name} ${exp.description || ''} ${exp.hypothesis || ''} ${exp.goal || ''}`.toLowerCase().includes(query.toLowerCase()));
 
   const fetchExperiments = async () => {
     setError('');
@@ -47,50 +47,43 @@ export default function DashboardPage() {
   };
 
   return (
-    <div className="container">
-      <div className="page-header">
-        <div>
-          <div className="eyebrow">EXPERIMENT WORKSPACE</div>
-          <h1 className="page-title">Build on evidence.</h1>
-          <p style={{ color: 'var(--text-muted)', marginTop: 4 }}>
-            Design, measure, and refine your next product decision.
-          </p>
-        </div>
+    <main className="container workspace">
+      <header className="workspace-banner">
+        <div className="print-art" aria-hidden="true" />
+        <div className="print-label">Workspace</div>
+        <h1>Experiments</h1>
         {isAdmin && (
           <button id="create-experiment-btn" className="btn btn-primary" onClick={() => navigate('/experiments/new')}>
-            + New Experiment
+            <span aria-hidden="true">＋</span> New experiment
           </button>
         )}
-      </div>
-
-      <div className="journey-intro"><strong>From a question to a product decision.</strong><p>Define two experiences, connect your website, try the isolated demo, then review real visitor outcomes.</p></div>
-      {/* Platform Stats */}
+      </header>
       {stats && (
-        <div className="workspace-stats">
+        <dl className="workspace-stats">
           {[
-            { label: 'Total', value: stats.total_experiments, color: 'var(--accent)' },
-            { label: 'Running', value: stats.running, color: 'var(--green)' },
-            { label: 'Live events', value: (stats.total_events || 0).toLocaleString(), color: 'var(--accent)' },
-            { label: 'Live visitors', value: (stats.unique_users || 0).toLocaleString(), color: 'var(--accent)' },
-          ].map(s => (
-            <div key={s.label} className="card" style={{ padding: '14px 18px', cursor: 'default', textAlign: 'center' }}>
-              <div style={{ fontSize: '1.5rem', fontWeight: 700, color: s.color }}>{s.value}</div>
-              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 4, textTransform: 'uppercase', letterSpacing: '0.5px', fontWeight: 600 }}>{s.label}</div>
+            ['Total experiments', stats.total_experiments],
+            ['Running', stats.running],
+            ['Live events', stats.total_events],
+            ['Live visitors', stats.unique_users],
+          ].map(([label, value]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{Number(value || 0).toLocaleString()}</dd>
             </div>
           ))}
-        </div>
+        </dl>
       )}
 
       {error && <div className="error-msg" role="alert">{error} <button className="text-button" onClick={fetchExperiments}>Retry</button></div>}
 
       <div className="experiment-toolbar">
         <label className="search-field">
-          <span>Find an experiment</span>
-          <input className="form-input" type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search name or description…" />
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg>
+          <input className="form-input" type="search" value={query} onChange={e => setQuery(e.target.value)} aria-label="Find an experiment" placeholder="Search experiments…" />
         </label>
         <label>
-          <span>Status</span>
-          <select className="form-input" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
+
+          <select aria-label="Status" className="form-input" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
             {['all', 'draft', 'running', 'paused', 'ended'].map(status => <option key={status} value={status}>{status === 'all' ? 'All statuses' : status}</option>)}
           </select>
         </label>
@@ -101,33 +94,30 @@ export default function DashboardPage() {
         <div className="empty-state"><span className="spinner" /></div>
       ) : error && experiments.length === 0 ? null : filtered.length === 0 ? (
         <div className="empty-state">
-          <div className="empty-state-icon">🧪</div>
+          <img src="/crest.svg" alt="" width="48" />
           <p>{experiments.length ? 'No experiments match these filters.' : isAdmin ? 'Create your first experiment to get started.' : 'No experiments yet. Ask an administrator to create one.'}</p>
         </div>
       ) : (
-        <div className="grid grid-2">
+        <section className="experiment-list" aria-label="Experiment list">
+          <div className="list-head" aria-hidden="true">
+            <span>Experiment</span><span>Status</span><span>Allocation</span><span>Created</span>
+          </div>
           {filtered.map(exp => (
-            <div key={exp.id} className="card experiment-card">
-              <div className="card-header">
-                <button className="experiment-title" onClick={() => navigate(`/experiments/${exp.id}`)}>{exp.name} <span aria-hidden="true">↗</span></button>
-                <span className={`badge badge-${exp.status}`}>{exp.status}</span>
+            <article key={exp.id} className="experiment-row">
+              <div className="experiment-info">
+                <Link to={`/experiments/${exp.id}`}>{exp.name}</Link>
+                <p>{exp.hypothesis || exp.description || exp.goal || 'No hypothesis yet'}</p>
               </div>
-              <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginBottom: 16 }}>
-                {exp.hypothesis || exp.description || 'Define what you want to learn.'}
-              </p>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>
-                  Created {new Date(exp.created_at).toLocaleDateString()}
-                </span>
-                {isAdmin && exp.status === 'draft' && (
-                  <button className="btn btn-danger btn-sm" onClick={(e) => { e.stopPropagation(); setConfirmDelete(exp.id); }}>
-                    Delete
-                  </button>
-                )}
-              </div>
-            </div>
+              <span className={`badge badge-${exp.status}`}>{exp.status}</span>
+              <span className="row-mode">{exp.mode === 'adaptive' ? 'Adaptive' : 'Fixed A/B'}</span>
+              <time>{new Date(exp.created_at).toLocaleDateString(undefined, {day:'numeric', month:'short', year:'numeric'})}</time>
+              {isAdmin && exp.status === 'draft' ?
+                <button aria-label={`Delete ${exp.name}`} title="Delete draft" className="delete-draft" onClick={() => setConfirmDelete(exp.id)}>
+                  <svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg>
+                </button> : <span className="open-row" aria-hidden="true">↗</span>}
+            </article>
           ))}
-        </div>
+        </section>
       )}
 
       {/* Delete Confirmation Modal */}
@@ -145,6 +135,6 @@ export default function DashboardPage() {
           </div>
         </div>
       )}
-    </div>
+    </main>
   );
 }

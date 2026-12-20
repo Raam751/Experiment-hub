@@ -1,9 +1,11 @@
+const session = require('../configs/session');
+const sessions = require('../services/session.service');
 const authService = require('../services/auth.service');
 
 async function register(req, res) {
-    const { email, password } = req.body;
+    const { email, password } = req.body || {};
 
-    if (!email || !password) {
+    if (typeof email !== 'string' || typeof password !== 'string' || !email || !password) {
         return res.status(400).json({ error: 'Email and password are required' });
     }
 
@@ -16,7 +18,7 @@ async function register(req, res) {
 }
 
 async function promote(req, res) {
-    const { userId, role } = req.body;
+    const { userId, role } = req.body || {};
 
     if (!userId || !role) {
         return res.status(400).json({ error: 'userId and role are required' });
@@ -31,22 +33,22 @@ async function promote(req, res) {
 }
 
 async function login(req, res) {
-    const { email, password } = req.body;
+    const { email, password } = req.body || {};
 
-    if (!email || !password) {
+    if (typeof email !== 'string' || typeof password !== 'string' || !email || !password) {
         return res.status(400).json({ error: 'Email and password are required' });
     }
 
-    const result = await authService.login(email, password);
-
-    res.status(200).json({
-        message: 'Login successful',
-        ...result
-    });
+    const user = await authService.login(email, password);
+    const id = await sessions.start(user.id, session.read(req));
+    res.cookie(session.name, id, session.options);
+    res.json({ user });
 }
 
-module.exports = {
-    register,
-    login,
-    promote
-};
+async function logout(req, res) {
+    await sessions.end(session.read(req));
+    res.clearCookie(session.name, session.options);
+    res.sendStatus(204);
+}
+
+module.exports = { register, login, logout, promote };

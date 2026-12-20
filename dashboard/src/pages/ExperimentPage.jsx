@@ -130,10 +130,10 @@ export default function ExperimentPage() {
       </button>
 
       {/* ---- Header Card ---- */}
-      <div className="card" style={{ marginBottom: 24 }}>
+      <div className="experiment-heading">
         <div className="card-header">
           <div>
-            <h1 style={{ fontSize: '1.5rem', fontWeight: 700 }}>{experiment.name}</h1>
+            <h1 className="page-title">{experiment.name}</h1>
             <p style={{ color: 'var(--text-secondary)', marginTop: 4 }}>{experiment.hypothesis || experiment.description}</p>
             <p className="text-muted">Goal: {experiment.goal} · {experiment.mode === 'adaptive' ? 'Adaptive allocation' : 'Fixed A/B test'}</p>
           </div>

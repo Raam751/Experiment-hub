@@ -14,8 +14,6 @@ services:
           property: connectionString
       - key: TRUST_PROXY
         value: "1"
-      - key: JWT_SECRET
-        generateValue: true
       - key: BANDIT_API_KEY
         generateValue: true
       - key: RUNTIME_API_KEY

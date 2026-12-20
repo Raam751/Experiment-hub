@@ -1,10 +1,10 @@
+const { blockedAccount } = require('../configs/environment');
 const bcrypt = require('bcrypt');
-const jwt = require('jsonwebtoken');
 const userRepository = require('../repositories/user.repository');
 
 async function register(email, password) {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
+    if (typeof email !== 'string' || !emailRegex.test(email) || blockedAccount(email)) {
         const error = new Error('Invalid email format');
         error.status = 400;
         throw error;
@@ -42,6 +42,9 @@ async function promoteUser(userId, role) {
 }
 
 async function login(email, password) {
+    if (typeof email !== 'string' || typeof password !== 'string' || blockedAccount(email)) {
+        throw Object.assign(new Error('Invalid email or password'), { status: 401 });
+    }
     // 1. Find user
     const user = await userRepository.findByEmail(email);
     if (!user) {
@@ -58,20 +61,7 @@ async function login(email, password) {
         throw error;
     }
 
-    // 3. Generate JWT
-    const payload = {
-        id: user.id,
-        email: user.email,
-        role: user.role
-    };
-
-    const token = jwt.sign(
-        payload,
-        process.env.JWT_SECRET,
-        { expiresIn: process.env.JWT_EXPIRY }
-    );
-
-    return { user: payload, token };
+    return { id: user.id, email: user.email, role: user.role };
 }
 
 module.exports = {

@@ -10,17 +10,10 @@ const app = express();
 if (process.env.TRUST_PROXY) app.set('trust proxy', Number(process.env.TRUST_PROXY));
 
 // Middleware
-const allowedOrigins = [
-    'http://localhost',
-    'http://localhost:5173',
-    'http://localhost:5174',
-    'https://enterprise-feature-flag-bayesian-ex.vercel.app',
-    ...(process.env.FRONTEND_URL || '').split(',').map(url => url.trim())
-].filter(Boolean);
-
+const { origins } = require('./configs/session');
 const corsOptions = {
     origin: function (origin, callback) {
-        if (!origin || allowedOrigins.includes(origin)) {
+        if (!origin || origins.has(origin)) {
             callback(null, true);
         } else {
             callback(null, false);
@@ -28,7 +21,7 @@ const corsOptions = {
     },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-API-Key'],
+    allowedHeaders: ['Content-Type', 'X-ExperimentHub-Request', 'X-API-Key'],
 };
 
 app.use(cors(corsOptions));
@@ -53,17 +46,18 @@ app.get('/health', (req, res) => {
 // Readiness checks persistence; /health remains a lightweight liveness check.
 app.get('/ready', async (req, res) => {
     try {
-        await require('./configs/db').query('SELECT 1 FROM users LIMIT 1');
+        await require('./configs/db').query('SELECT 1 FROM dashboard_sessions LIMIT 1');
         res.json({ status: 'ready' });
     } catch {
         res.status(503).json({ status: 'unavailable', dependency: 'database' });
     }
 });
 
-// Routes — ORDER MATTERS! Unauthenticated/API-key routes first.
+// Machine integrations authenticate independently of dashboard cookies.
+app.use('/', require('./routes/runtime.routes'));
+app.use('/internal', require('./routes/internal.routes'));
+app.use(require('./middlewares/auth.middleware').dashboardRequests);
 app.use('/auth', require('./routes/auth.routes'));
-app.use('/', require('./routes/runtime.routes'));       // No JWT — assign + events
-app.use('/internal', require('./routes/internal.routes')); // API key — bandit callback
 app.use('/experiments', require('./routes/experiment.routes'));
 app.use('/experiments', require('./routes/metrics.routes'));
 app.use('/experiments', require('./routes/optimize.routes'));
@@ -73,12 +67,11 @@ app.use('/', require('./routes/variant.routes'));
 const logger = require('./configs/logger');
 
 app.use((err, req, res, next) => {
-    logger.error({ err, path: req.path, method: req.method }, err.message);
-    res.status(err.status || 500).json({
-        error: {
-            message: err.message || 'Internal Server Error',
-        }
-    });
+    const status = err.status || 500;
+    // Body parser errors can include credentials. Never log request bodies.
+    if (status >= 500) logger.error({ path: req.path, method: req.method, code: err.code }, 'Request failed');
+    const message = err.type === 'entity.parse.failed' ? 'Invalid JSON' : err.message;
+    res.status(status).json({ error: { message: status >= 500 ? 'Internal Server Error' : message } });
 });
 
 // handling 404 error

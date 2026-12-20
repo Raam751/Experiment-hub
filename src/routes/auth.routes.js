@@ -25,6 +25,8 @@ if (process.env.DISABLE_REGISTRATION !== 'true') {
     router.post('/register', registerLimiter, authController.register);
 }
 router.post('/login', loginLimiter, authController.login);
+router.get('/me', authenticate, (req, res) => res.json({ user: req.user }));
+router.post('/logout', authController.logout);
 router.post('/promote', authenticate, authorize('admin'), authController.promote);
 
 module.exports = router;

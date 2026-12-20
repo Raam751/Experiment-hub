@@ -1,6 +1,8 @@
 import { useState } from 'react';
+import Brand from '../components/Brand';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { login, register, setToken, isLoggedIn } from '../api';
+import { register } from '../api';
+import { useSession } from '../contexts/userHooks';
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -10,7 +12,8 @@ export default function LoginPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  if (isLoggedIn()) {
+  const { user, signIn } = useSession();
+  if (user) {
     return <Navigate to="/workspace" replace />;
   }
 
@@ -22,8 +25,7 @@ export default function LoginPage() {
       if (isRegister) {
         await register(email, password);
       }
-      const data = await login(email, password);
-      setToken(data.token);
+      await signIn(email, password);
       navigate('/workspace', { replace: true });
     } catch (err) {
       setError(err.message);
@@ -34,9 +36,11 @@ export default function LoginPage() {
 
   return (
     <div className="login-page">
+      <div className="print-art" aria-hidden="true" />
       <div className="login-card">
-        <h1 className="login-title">ExperimentHub</h1>
-        <p className="login-subtitle">Make your next product decision with evidence.</p>
+        <Brand/>
+        <h1 className="login-title">{isRegister ? 'Create an account' : 'Welcome back'}</h1>
+        <p className="login-subtitle">{isRegister ? 'Join the workspace as a viewer.' : 'Sign in to your experiment workspace.'}</p>
         {error && <div className="error-msg">{error}</div>}
         <form onSubmit={handleSubmit}>
           <div className="form-group">

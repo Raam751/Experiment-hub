@@ -4,7 +4,7 @@ The primary workflow is **Define → Connect → Sandbox → Review results**. I
 
 ## Start locally
 
-Apply all migrations through `009_generic_experiments.sql` using the README. Open the local dashboard (default Docker: http://localhost; the current development preview: http://localhost:8088). Sign in with the seeded local admin `admin@experiment.io` / `Admin123`. Do not use these development credentials in production.
+Apply all migrations through `010_dashboard_sessions.sql` using the README. Open the local dashboard (default Docker: http://localhost; the current development preview: http://localhost:8088). Sign in with the seeded local admin `admin@experiment.io` / `Admin123`. Do not use these development credentials in production.
 
 You act as the **product manager/admin** while defining a test. In Sandbox, you simulate visitor actions and developer event calls. The real product's developer implements the experiences and tracking. Registered viewer accounts can inspect results but cannot create experiments or send sandbox events.
 

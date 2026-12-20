@@ -1,29 +1,26 @@
-const jwt = require('jsonwebtoken');
+const session = require('../configs/session');
+const sessions = require('../services/session.service');
 
-function authenticate(req, res, next) {
-    // 1. Get token from header
-    const authHeader = req.headers.authorization;
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-        return res.status(401).json({ error: 'Authentication required. Missing Bearer token.' });
+function dashboardRequests(req, res, next) {
+    res.set('Cache-Control', 'no-store');
+    const origin = req.get('Origin');
+    // An HTML form cannot add this header. Cross-origin scripts need a
+    // successful preflight from an explicitly configured dashboard.
+    if (origin && req.get('Sec-Fetch-Site') !== 'same-origin' && !session.origins.has(origin)) {
+        return res.status(403).json({ error: 'Untrusted dashboard origin' });
     }
-
-    const token = authHeader.split(' ')[1];
-
-    try {
-        // 2. Verify token
-        const payload = jwt.verify(token, process.env.JWT_SECRET);
-
-        // 3. Attach user payload to request
-        req.user = payload;
-
-        // 4. Proceed to next middleware/route handler
-        next();
-    } catch (err) {
-        // Token is invalid or expired
-        return res.status(401).json({ error: 'Invalid or expired token.' });
+    if ((session.read(req) || !['GET', 'HEAD'].includes(req.method)) &&
+        req.get('X-ExperimentHub-Request') !== '1') {
+        return res.status(403).json({ error: 'Missing dashboard request header' });
     }
+    next();
 }
 
-module.exports = {
-    authenticate
-};
+async function authenticate(req, res, next) {
+    // Several experiment subrouters can match a single request.
+    if (!req.user) req.user = await sessions.current(session.read(req));
+    if (!req.user) return res.status(401).json({ error: 'Sign in to continue.' });
+    next();
+}
+
+module.exports = { authenticate, dashboardRequests };

@@ -1,3 +1,13 @@
 {
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "https://experiment-api-lhqi.onrender.com/:path*"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ],
+  "buildCommand": "if [ \"${VITE_API_URL%/}\" = \"https://experiment-api-lhqi.onrender.com\" ]; then export VITE_DASHBOARD_API_URL=/api VITE_DISABLE_REGISTRATION=true; fi; npm run build"
 }

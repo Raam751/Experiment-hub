@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
-: "${DATABASE_URL:?DATABASE_URL required}" "${JWT_SECRET:?JWT_SECRET required}"
+: "${DATABASE_URL:?DATABASE_URL required}"
 : "${RUNTIME_API_KEY:?RUNTIME_API_KEY required}" "${BANDIT_API_KEY:?BANDIT_API_KEY required}"
-export PORT="${PORT:-10000}" JWT_EXPIRY="${JWT_EXPIRY:-8h}"
+export PORT="${PORT:-10000}"
 export NODE_SERVICE_URL="http://127.0.0.1:$PORT/api"
 export BANDIT_SERVICE_URL="http://127.0.0.1:8000"
 node migrations/run.js
