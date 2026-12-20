@@ -43,7 +43,7 @@ describe('Auth Service', () => {
         test('successfully registers with valid input', async () => {
             userRepository.findByEmail.mockResolvedValue(null);
             userRepository.createUser.mockResolvedValue({
-                id: 1, email: 'new@test.com', role: 'viewer'
+                id: 1, email: 'new@test.com', role: 'admin'
             });
 
             const user = await authService.register('new@test.com', 'ValidPass1');
@@ -51,21 +51,21 @@ describe('Auth Service', () => {
             expect(userRepository.createUser).toHaveBeenCalledWith(
                 'new@test.com',
                 expect.any(String), // hashed password
-                'viewer'            // always viewer, never admin
+                'admin'            // only in the new workspace
             );
-            expect(user.role).toBe('viewer');
+            expect(user.role).toBe('admin');
         });
 
-        test('always registers as viewer role', async () => {
+        test('creates a workspace owner', async () => {
             userRepository.findByEmail.mockResolvedValue(null);
             userRepository.createUser.mockResolvedValue({
-                id: 1, email: 'new@test.com', role: 'viewer'
+                id: 1, email: 'new@test.com', role: 'admin'
             });
 
             await authService.register('new@test.com', 'ValidPass1');
 
             const callArgs = userRepository.createUser.mock.calls[0];
-            expect(callArgs[2]).toBe('viewer');
+            expect(callArgs[2]).toBe('admin');
         });
     });
 

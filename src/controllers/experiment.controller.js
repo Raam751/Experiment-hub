@@ -12,6 +12,7 @@ async function findAll(req, res) {
     const { status, limit, offset } = req.query;
 
     const experiments = await experimentService.findAll({
+        workspaceId: req.user.workspace_id,
         status,
         limit: limit ? parseInt(limit) : undefined,
         offset: offset ? parseInt(offset) : undefined
@@ -49,7 +50,7 @@ async function remove(req, res) {
 
 async function getStats(req, res) {
     const experimentRepo = require('../repositories/experiment.repository');
-    const stats = await experimentRepo.getStats();
+    const stats = await experimentRepo.getStats(req.user.workspace_id, req.user.expires_at ? 'demo' : 'live');
     res.json(stats);
 }
 

@@ -7,7 +7,8 @@ const { authorize } = require('../middlewares/role.middleware');
 
 const loginLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
-    max: 5,
+    max: 10,
+    skipSuccessfulRequests: true,
     message: { error: 'Too many login attempts. Please try again in 15 minutes.' },
     standardHeaders: true,
     legacyHeaders: false,
@@ -23,6 +24,12 @@ const registerLimiter = rateLimit({
 
 if (process.env.DISABLE_REGISTRATION !== 'true') {
     router.post('/register', registerLimiter, authController.register);
+}
+if ((process.env.DISABLE_DEMO ?? process.env.DISABLE_REGISTRATION) !== 'true') {
+    router.post('/demo', rateLimit({
+        windowMs: 15 * 60 * 1000, max: 10,
+        message: {error:'Demo limit reached. Please try again in 15 minutes.'}
+    }), authController.demo);
 }
 router.post('/login', loginLimiter, authController.login);
 router.get('/me', authenticate, (req, res) => res.json({ user: req.user }));

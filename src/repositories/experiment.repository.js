@@ -5,8 +5,8 @@ async function create(name, description, createdBy, { hypothesis, goal, mode, de
     try {
         await client.query('BEGIN');
         const result = await client.query(
-            `INSERT INTO experiments (name, description, created_by, hypothesis, goal, mode, demo_template, conversion_definition)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,
+            `INSERT INTO experiments (workspace_id, name, description, created_by, hypothesis, goal, mode, demo_template, conversion_definition)
+             SELECT workspace_id,$1,$2,$3,$4,$5,$6,$7,$8 FROM users WHERE id=$3::integer RETURNING *`,
             [name, description, createdBy, hypothesis, goal, mode, demo_template, conversion_definition]);
         for (const variant of variants) {
             await client.query(`INSERT INTO variants (experiment_id,name,weight,is_control,description,implementation_key)
@@ -21,14 +21,14 @@ async function create(name, description, createdBy, { hypothesis, goal, mode, de
     } finally { client.release(); }
 }
 
-async function findAll({ status, limit = 20, offset = 0 }) {
-    let query = 'SELECT * FROM experiments';
-    const params = [];
+async function findAll({ workspaceId, status, limit = 20, offset = 0 }) {
+    let query = 'SELECT * FROM experiments WHERE workspace_id=$1';
+    const params = [workspaceId];
 
     // Optional status filter
     if (status) {
         params.push(status);
-        query += ` WHERE status = $${params.length}`;
+        query += ` AND status = $${params.length}`;
     }
 
     query += ' ORDER BY created_at DESC';
@@ -85,7 +85,7 @@ async function remove(id) {
     finally { client.release(); }
 }
 
-async function getStats() {
+async function getStats(workspaceId, source) {
     const result = await db.query(`
         SELECT
             COUNT(*)::int AS total_experiments,
@@ -93,10 +93,10 @@ async function getStats() {
             COUNT(*) FILTER (WHERE status = 'draft')::int AS draft,
             COUNT(*) FILTER (WHERE status = 'paused')::int AS paused,
             COUNT(*) FILTER (WHERE status = 'ended')::int AS ended,
-            COALESCE((SELECT COUNT(*)::int FROM events WHERE source = 'live'), 0) AS total_events,
-            COALESCE((SELECT COUNT(DISTINCT user_id)::int FROM events WHERE source = 'live'), 0) AS unique_users
-        FROM experiments
-    `);
+            COALESCE((SELECT COUNT(*)::int FROM events ev JOIN experiments ex ON ex.id=ev.experiment_id WHERE ex.workspace_id=$1 AND ev.source=$2), 0) AS total_events,
+            COALESCE((SELECT COUNT(DISTINCT user_id)::int FROM events ev JOIN experiments ex ON ex.id=ev.experiment_id WHERE ex.workspace_id=$1 AND ev.source=$2), 0) AS unique_users
+        FROM experiments WHERE workspace_id=$1
+    `, [workspaceId, source]);
     return result.rows[0];
 }
 

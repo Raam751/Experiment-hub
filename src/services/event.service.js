@@ -1,7 +1,7 @@
 const db = require('../configs/db');
 function badRequest(message) { const error = new Error(message); error.status = 400; return error; }
 
-async function logEvents(input) {
+async function logEvents(input, workspaceId) {
     const events = Array.isArray(input) ? input : [input];
     if (!events.length || events.length > 500) throw badRequest('Send between 1 and 500 events');
     for (const e of events) {
@@ -19,7 +19,7 @@ async function logEvents(input) {
         // Stable lock order avoids deadlocks for batches spanning experiments.
         const ids = [...new Set(events.map(e => e.experiment_id))].sort((a,b) => a-b);
         for (const id of ids) {
-            const result = await client.query('SELECT status FROM experiments WHERE id=$1 FOR SHARE', [id]);
+            const result = await client.query('SELECT status FROM experiments WHERE id=$1 AND workspace_id=$2 FOR SHARE', [id, workspaceId]);
             if (result.rows[0]?.status !== 'running') throw badRequest('Live events require a running experiment');
         }
         // Exposures precede conversions even if an SDK batches them out of order.

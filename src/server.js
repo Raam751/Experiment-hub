@@ -19,11 +19,18 @@ if (process.env.DASHBOARD_DIST) {
     handler.get('*', (req, res) => res.sendFile(path.join(dist, 'index.html')));
 }
 
+const guests = require('./services/guest.service');
+const purgeGuests = () => guests.cleanup().catch(() => logger.warn('Guest cleanup will retry'));
+purgeGuests();
+const cleanupTimer = setInterval(purgeGuests, 60000);
+cleanupTimer.unref();
+
 const server = handler.listen(PORT, () => {
     logger.info(`Server running on port ${PORT}`);
 });
 
 function gracefulShutdown(signal) {
+    clearInterval(cleanupTimer);
     logger.info(`${signal} received. Shutting down gracefully...`);
     server.close(async () => {
         logger.info('HTTP server closed');

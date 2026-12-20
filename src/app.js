@@ -46,7 +46,7 @@ app.get('/health', (req, res) => {
 // Readiness checks persistence; /health remains a lightweight liveness check.
 app.get('/ready', async (req, res) => {
     try {
-        await require('./configs/db').query('SELECT 1 FROM dashboard_sessions LIMIT 1');
+        await require('./configs/db').query('SELECT 1 FROM workspaces LIMIT 1');
         res.json({ status: 'ready' });
     } catch {
         res.status(503).json({ status: 'unavailable', dependency: 'database' });
@@ -58,6 +58,7 @@ app.use('/', require('./routes/runtime.routes'));
 app.use('/internal', require('./routes/internal.routes'));
 app.use(require('./middlewares/auth.middleware').dashboardRequests);
 app.use('/auth', require('./routes/auth.routes'));
+app.use('/workspace/key', require('./routes/key.routes'));
 app.use('/experiments', require('./routes/experiment.routes'));
 app.use('/experiments', require('./routes/metrics.routes'));
 app.use('/experiments', require('./routes/optimize.routes'));

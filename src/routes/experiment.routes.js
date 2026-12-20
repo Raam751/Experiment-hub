@@ -7,6 +7,7 @@ const { authorize } = require('../middlewares/role.middleware');
 
 // All experiment routes require authentication
 router.use(authenticate);
+router.param('id', require('../middlewares/workspace').ownedResource);
 
 // POST   /experiments          — admin only
 router.post('/', authorize('admin'), experimentController.create);

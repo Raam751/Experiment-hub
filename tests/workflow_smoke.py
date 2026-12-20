@@ -34,7 +34,7 @@ signed_in=req('/auth/login','POST',{
     'email':os.environ.get('BOOTSTRAP_ADMIN_EMAIL','admin@experiment.io'),
     'password':os.environ.get('BOOTSTRAP_ADMIN_PASSWORD','Admin123')
 })
-assert set(signed_in) == {'user'} and req('/auth/me') == signed_in
+assert set(signed_in) == {'user'} and req('/auth/me')['user']['id'] == signed_in['user']['id']
 eid=create()
 variants=req(f'/experiments/{eid}/variants')
 assert len(variants)==2 and sum(v['weight'] for v in variants)==100 and sum(v['is_control'] for v in variants)==1

@@ -28,7 +28,10 @@ async function current(id) {
             WHERE digest = $1 AND NOT (${expired})
             RETURNING user_id
         )
-        SELECT u.id, u.email, u.role FROM users u JOIN active ON u.id = active.user_id
+        SELECT u.id, u.email, u.role, u.workspace_id, w.expires_at
+        FROM users u JOIN active ON u.id = active.user_id
+        JOIN workspaces w ON w.id=u.workspace_id
+        WHERE w.expires_at IS NULL OR w.expires_at > NOW()
     `, [digest(id)]);
     const user = result.rows[0];
     return user && !blockedAccount(user.email) ? user : null;

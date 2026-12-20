@@ -6,9 +6,12 @@ const { authorize } = require('../middlewares/role.middleware');
 
 // Routes require authentication and admin role (only admins can trigger traffic shifts)
 router.use(authenticate);
-router.use(authorize('admin'));
+router.param('id', require('../middlewares/workspace').ownedResource);
 
 // POST /experiments/:id/optimize
-router.post('/:id/optimize', optimizeController.triggerOptimization);
+router.post('/:id/optimize', authorize('admin'), require('express-rate-limit')({
+    windowMs: 60000, max: 6, keyGenerator: req => String(req.user.workspace_id),
+    message: {error:'Optimization limit reached. Please retry in a minute.'}
+}), optimizeController.triggerOptimization);
 
 module.exports = router;

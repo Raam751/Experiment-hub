@@ -3,17 +3,17 @@ const experimentService = require('./experiment.service');
 
 // Node 18 natively supports global fetch()
 
-async function triggerOptimization(experimentId) {
+async function triggerOptimization(experimentId, source = 'live') {
     const experiment = await experimentService.findById(experimentId);
     if (experiment.mode !== 'adaptive' || experiment.status !== 'running') {
         const error = new Error('Optimization is only available for running adaptive experiments. Fixed A/B allocations never change.');
         error.status = 400; throw error;
     }
     // 1. Get the absolute latest, freshly computed metrics
-    const metrics = await metricsService.computeAndGetMetrics(experimentId);
+    const metrics = await metricsService.computeAndGetMetrics(experimentId, source);
     
     if (metrics.length === 0 || metrics.every(m => Number(m.exposures) === 0)) {
-        const error = new Error('No live event data found. Connect your site and collect live traffic before optimizing. Demo traffic is excluded.');
+        const error = new Error(source === 'demo' ? 'Use the sandbox to simulate visits first.' : 'No live event data found. Connect your site and collect live traffic before optimizing. Demo traffic is excluded.');
         error.status = 400;
         throw error;
     }
@@ -54,7 +54,7 @@ async function triggerOptimization(experimentId) {
                 'X-API-Key': banditApiKey
             },
             body: JSON.stringify(payload),
-            signal: AbortSignal.timeout(20000)
+            signal: AbortSignal.timeout(80000)
         });
 
         if (!response.ok) {
@@ -67,7 +67,7 @@ async function triggerOptimization(experimentId) {
     } catch (err) {
         const logger = require('../configs/logger');
         logger.error({ err, banditUrl: `${banditUrl}/optimize` }, 'Failed to trigger optimization');
-        const error = new Error(`Failed to communicate with the Optimization Bandit Service: ${err.message}`);
+        const error = new Error("Optimizer unavailable. Please retry after the service wakes up.");
         error.status = 502; // Bad Gateway
         throw error;
     }

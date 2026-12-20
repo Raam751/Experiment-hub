@@ -16,8 +16,8 @@ async function seed() {
         // 1. Create admin user (password: Admin123)
         const passwordHash = await bcrypt.hash('Admin123', 10);
         const userResult = await client.query(
-            `INSERT INTO users (email, password_hash, role)
-             VALUES ('admin@experiment.io', $1, 'admin')
+            `INSERT INTO users (workspace_id, email, password_hash, role)
+             VALUES (1, 'admin@experiment.io', $1, 'admin')
              ON CONFLICT (email) DO UPDATE SET password_hash = $1, role = 'admin'
              RETURNING id`,
             [passwordHash]
@@ -27,9 +27,9 @@ async function seed() {
 
         // 2. Create a running experiment with variants and events
         const exp1 = await client.query(
-            `INSERT INTO experiments (name, description, status, created_by)
-             VALUES ('Checkout Button Color', 'Testing whether green or blue CTA converts better', 'running', $1)
-             ON CONFLICT (name) DO UPDATE SET status = 'running', description = EXCLUDED.description
+            `INSERT INTO experiments (workspace_id, name, description, status, created_by)
+             VALUES (1, 'Checkout Button Color', 'Testing whether green or blue CTA converts better', 'running', $1)
+             ON CONFLICT (workspace_id, name) DO UPDATE SET status = 'running', description = EXCLUDED.description
              RETURNING id`,
             [adminId]
         );
@@ -94,9 +94,9 @@ async function seed() {
 
         // 3. Create a draft experiment
         await client.query(
-            `INSERT INTO experiments (name, description, status, created_by)
-             VALUES ('Homepage Hero Image', 'Testing lifestyle vs product hero image', 'draft', $1)
-             ON CONFLICT (name) DO NOTHING`,
+            `INSERT INTO experiments (workspace_id, name, description, status, created_by)
+             VALUES (1, 'Homepage Hero Image', 'Testing lifestyle vs product hero image', 'draft', $1)
+             ON CONFLICT (workspace_id, name) DO NOTHING`,
             [adminId]
         );
 

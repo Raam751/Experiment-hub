@@ -14,8 +14,8 @@ async function bootstrap() {
     }
     const hash = await bcrypt.hash(password, 12);
     await pool.query(
-        `INSERT INTO users (email, password_hash, role)
-         SELECT $1, $2, 'admin' WHERE NOT EXISTS (SELECT 1 FROM users)
+        `INSERT INTO users (workspace_id, email, password_hash, role)
+         SELECT 1, $1, $2, 'admin' WHERE NOT EXISTS (SELECT 1 FROM users)
          ON CONFLICT (email) DO NOTHING`,
         [email, hash]
     );

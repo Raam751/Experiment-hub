@@ -76,7 +76,9 @@ async function run() {
         await check('/experiments', 403, { cookie, headers: { 'X-ExperimentHub-Request': '' } });
         await check('/auth/logout', 403, { cookie, body: {}, headers: { 'X-ExperimentHub-Request': '' } });
         await check('/auth/logout', 403, { cookie, body: {}, headers: { Origin: 'https://untrusted.example' } });
-        await users.updateRole(id, 'viewer');
+        const { workspace_id } = await sessions.current(cookie.split('=')[1]);
+        await users.updateRole(id, 'viewer', workspace_id);
+        await check('/workspace/key', 403, { cookie });
         const me = await check('/auth/me', 200, { cookie });
         assert.equal((await me.json()).user.role, 'viewer');
         await check('/experiments', 403, { cookie, body: {} });
@@ -93,7 +95,7 @@ async function run() {
         }
         console.log('PASS: demo lockout, cookie flags, CSRF, rotation, live role checks, revocation and both timeouts');
     } finally {
-        await db.query('DELETE FROM users WHERE id=$1', [id]);
+        await db.query('DELETE FROM workspaces WHERE id=(SELECT workspace_id FROM users WHERE id=$1)', [id]);
     }
 }
 

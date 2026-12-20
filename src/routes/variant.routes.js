@@ -6,6 +6,8 @@ const { authorize } = require('../middlewares/role.middleware');
 
 // All variant routes require authentication
 router.use(authenticate);
+router.param('id', require('../middlewares/workspace').ownedResource);
+router.param('variantId', require('../middlewares/workspace').ownedResource);
 
 // POST   /experiments/:id/variants   — admin only
 router.post('/experiments/:id/variants', authorize('admin'), variantController.create);

@@ -14,7 +14,7 @@ async function assign(req, res) {
 }
 
 async function logEvents(req, res) {
-    const result = await eventService.logEvents(req.body);
+    const result = await eventService.logEvents(req.body, req.workspaceId);
     res.status(201).json(result);
 }
 
