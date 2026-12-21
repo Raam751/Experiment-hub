@@ -30,7 +30,7 @@ The original workspace can continue to use the server's `RUNTIME_API_KEY` until 
 ### Upgrading to this workflow
 
 1. Back up the database and confirm you can sign in as an admin with an email other than `admin@experiment.io`. Bootstrap creates an owner only on an empty database.
-2. Apply migrations through **011_workspaces.sql** before serving requests. Existing users and experiments stay together in workspace 1. Review the existing membership before launch. The migration scopes experiment names and creator references to a workspace.
+2. Apply migrations through **012_assistant_usage.sql** before serving requests. Existing users and experiments stay together in workspace 1. Review the existing membership before launch. Migration 011 scopes experiment names and creator references to a workspace. Migration 012 adds the daily [assistant](AI_PLAN.md) usage counter.
 3. Release the API and dashboard together. Old bearer tokens will stop working and everyone must sign in again. Check that the API URL, dashboard origins and cookie settings agree.
 4. Verify sign-in, reload, sign-out and denial of signed-out access. Check experiment creation, source isolation and live tracking with a test experiment.
 

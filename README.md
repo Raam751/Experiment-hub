@@ -2,7 +2,7 @@
 
 Run A/B tests in your web app. Assign visitors to different experiences and compare payment, signup or lesson completion rates.
 
-**[Try the live demo ↗](https://enterprise-feature-flag-bayesian-ex.vercel.app/)** · [Create a workspace](https://enterprise-feature-flag-bayesian-ex.vercel.app/register) · [JavaScript SDK](sdk/javascript/README.md) · [Run locally](#run-locally)
+**[Try the demo on experiment-hub.raamtichkule.tech ↗](https://experiment-hub.raamtichkule.tech/)** · [Create a workspace](https://experiment-hub.raamtichkule.tech/register) · [JavaScript SDK](sdk/javascript/README.md) · [Run locally](#run-locally)
 
 ## Does a shorter checkout lead to more payments?
 
@@ -17,6 +17,17 @@ In this simulation, the shorter form recorded **15 more payments** (+7.5 percent
 > **Try it in two minutes**
 >
 > Choose **Try live demo** for a private 30-minute workspace without signup. In **Sandbox**, assign a visitor, simulate an exposure, then simulate a conversion. Open **Review results** to see the totals change from 400 to 401 exposures and 191 to 192 conversions. [Full walkthrough →](docs/DEMO.md)
+
+## Gemini assistant
+
+| In the dashboard | What Gemini can help with |
+| --- | --- |
+| **Draft from an idea** | Turn a question into editable variants, mapping keys and a conversion goal. |
+| **Check the design** | Spot other changes that could affect the outcome and clarify what counts as success. |
+| **Interpret results** | Explore a possible explanation for the observed gap in live conversion rates. |
+| **Past experiments** | Suggest a follow-up test from up to three completed experiments. |
+
+The public demo uses local checks only. In enabled workspaces, admins confirm each request. ExperimentHub calculates the metrics. You decide what to ship. [Setup and privacy →](docs/AI_PLAN.md)
 
 ## Connect your app
 
@@ -40,6 +51,7 @@ flowchart LR
     App["Your server + JS SDK"] -->|Workspace key| API
     API --> DB[(PostgreSQL)]
     API -.-> Cache[Optional Redis cache]
+    API -.->|Admin opt-in| AI[Gemini]
     API -->|Outcomes| Opt[FastAPI optimizer]
     Opt -->|Traffic weights| API
 ```
@@ -49,6 +61,7 @@ flowchart LR
 | Will returning visitors see the same UI? | Assignments stay stable under fixed weights. Adaptive updates can move visitors. | [Bucket boundaries](src/__tests__/assignment.test.js) |
 | Can retries inflate conversions? | Duplicate events count once. A conversion requires a matching exposure. | [Event lifecycle](tests/workflow_smoke.py) |
 | Can one workspace access another? | The API scopes dashboard requests and SDK keys to a workspace. | [Workspace isolation](tests/workspaces.cjs) |
+| Who can use Gemini? | The API checks workspace access, admin role, consent and usage limits. | [Assistant integration tests](tests/assistant.cjs) |
 | How does adaptive traffic work? | Thompson sampling estimates weights. The API rolls back incomplete updates. | [Sampling](bandit-service/test_thompson.py) · [Rollback](src/__tests__/internal.weights.test.js) |
 
 [Architecture notes](docs/ARCHITECTURE.md) · [Run the tests](docs/DEVELOPMENT.md#test-it-yourself) · [Scope and limitations](docs/ARCHITECTURE.md#scope-and-limitations)

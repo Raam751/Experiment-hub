@@ -122,6 +122,8 @@ DATABASE_URL="${SESSION_TEST_DATABASE_URL:?}" NODE_ENV=development npm run migra
 DATABASE_URL="$SESSION_TEST_DATABASE_URL" NODE_ENV=development npm run seed --prefix src
 SESSION_CROSS_SITE=false node tests/session_smoke.cjs
 SESSION_CROSS_SITE=true node tests/session_smoke.cjs
+# Exercise the assistant with mock Gemini responses and no provider traffic
+node tests/assistant.cjs
 # With uvicorn on PATH and the Python requirements installed
 node tests/workspaces.cjs
 ```

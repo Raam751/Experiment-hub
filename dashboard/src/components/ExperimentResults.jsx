@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import PropTypes from 'prop-types';
 import { useUser } from '../contexts/userHooks';
+import { ResultsAssistant } from './ExperimentAssistant';
 import { saveDecision } from '../api';
 import { monthlyImpact, wilsonInterval } from '../utils/results';
 
@@ -37,6 +38,7 @@ export default function ExperimentResults({ experiment, metrics, source, onSourc
       })}</div>
       <p className="text-muted">Repeat events count once per visitor, variant, and dataset. Only visitors with an exposure enter the denominator; conversions must match that exposure. {experiment.mode === 'fixed' ? 'Intervals describe uncertainty in each rate; they do not test the difference or provide a stopping rule. Plan sample size and duration before deciding.' : 'Adaptive allocations can expose a returning visitor to multiple variants. These counts are descriptive; no fixed-test significance claim is shown.'}</p>
     </>}
+    <ResultsAssistant experiment={experiment} metrics={metrics} source={source} />
     {experiment.mode === 'fixed' && source !== 'legacy' && <section className="card impact-estimate"><h3>What could this mean per month?</h3><p>Goal: {experiment.goal}. Compare a full rollout of each treatment with keeping the control.</p>
       <label className="field-label">Eligible visitors per month<input className="form-input" type="number" min="1" step="1" placeholder="For example, 12000" value={monthlyVisitors} onChange={e => setMonthlyVisitors(e.target.value)} /></label>
       <label className="field-label">Target additional goal completions<input className="form-input" type="number" min="0" step="1" value={target} onChange={e => setTarget(e.target.value)} /></label>

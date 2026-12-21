@@ -4,7 +4,7 @@ The primary workflow is **Define → Connect → Sandbox → Review results**. I
 
 ## Two-minute hosted walkthrough
 
-1. Open [ExperimentHub](https://enterprise-feature-flag-bayesian-ex.vercel.app/) signed out and choose **Try live demo**. Each visit starts a private 30-minute session. There is no shared demo password.
+1. Open [ExperimentHub](https://experiment-hub.raamtichkule.tech/) signed out and choose **Try live demo**. Each visit starts a private 30-minute session. There is no shared demo password.
 2. Show **Shorter checkout**. Both forms have 200 synthetic exposures. Email and phone had 88 payments (44%), while phone only had 103 (51.5%). Explain why the observed 7.5 percentage point difference alone cannot declare a winner.
 3. Choose **Open sandbox → Assign visitor → Simulate exposure → Simulate conversion → View sandbox results**. The new visitor adds one exposure and one conversion.
 4. Click **Optimize demo traffic** and compare the previous split to the updated weights. This runs Thompson Sampling on synthetic data. In permanent workspaces only live outcomes can update adaptive weights.
@@ -51,12 +51,12 @@ Other uses follow the same pattern: a thumbnail can measure playback started; na
 
 “ExperimentHub separates experiment configuration from experience implementation. A PM defines the question, experiences and success condition; a developer maps variant IDs to product behavior and instruments the lifecycle. The sandbox demonstrates assignment, exposure validation, deduplication and conversion attribution without polluting live metrics. The same contract supports payment flows, layouts, assets and campaigns, within the current binary-outcome model.”
 
-Be candid about boundaries: no visual website editor, automatic signup/payment detection, campaign sender, preference survey, automated winner selection, or production-grade attribution window. AI assistance is [planned](AI_PLAN.md), not connected.
+Be candid about boundaries: no visual website editor, automatic signup/payment detection, campaign sender, preference survey, automated winner selection, or production-grade attribution window. The demo uses rule-based guidance. [Gemini assistance](AI_PLAN.md) is optional in configured permanent workspaces.
 
 ## Troubleshooting
 
 - **Cannot reach API:** check the API is running and frontend API URL/proxy is configured; `/health` checks liveness and `/ready` checks basic DB access.
-- **Missing columns:** apply all migrations through 011 to the database actually used by the API.
+- **Missing columns:** apply all migrations through 012 to the database actually used by the API.
 - **Sandbox unavailable:** use admin access and a draft/running experiment with at least two variants totaling 100%.
 - **Conversion rejected:** record matching exposure first. Use the same visitor and variant.
 - **Old records lack definitions:** migration preserves them without inventing descriptions. Confirm the success condition before integration; create a new fully specified experiment for a fresh comparison.

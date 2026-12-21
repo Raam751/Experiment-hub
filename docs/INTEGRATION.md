@@ -4,7 +4,7 @@
 
 ## Prepare a workspace
 
-1. [Create a workspace](https://enterprise-feature-flag-bayesian-ex.vercel.app/register) and choose **New experiment**. Each signup creates a separate workspace with you as admin. Temporary demo data stays in the demo.
+1. [Create a workspace](https://experiment-hub.raamtichkule.tech/register) and choose **New experiment**. Each signup creates a separate workspace with you as admin. Temporary demo data stays in the demo.
 2. **Define** two experiences, their mapping keys and one conversion. For a checkout test, count a payment only after confirmation.
 3. In **Connect**, use **Copy developer brief** to share the mappings. Expand **Integration code** for examples with the correct IDs.
 4. Select **Generate key** and store the one-time value on your server. Demo workspaces cannot issue keys.

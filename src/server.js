@@ -19,6 +19,20 @@ if (process.env.DASHBOARD_DIST) {
     handler.get('*', (req, res) => res.sendFile(path.join(dist, 'index.html')));
 }
 
+// Verify an optional single-admin restriction without sending a prompt or logging identity.
+const restrictedAdmin = process.env.GEMINI_ADMIN_EMAIL?.trim();
+if (restrictedAdmin) {
+    const gemini = require('./services/gemini.service');
+    pool.query(`SELECT u.email, u.workspace_id, u.role, w.expires_at
+                FROM users u JOIN workspaces w ON w.id = u.workspace_id
+                WHERE u.email = $1`, [restrictedAdmin])
+        .then(({ rows }) => {
+            if (rows.length === 1 && gemini.enabled(rows[0])) logger.info('Gemini admin access verified');
+            else logger.warn('Gemini admin access unavailable. Check assistant configuration.');
+        })
+        .catch(() => logger.warn('Could not verify Gemini admin configuration'));
+}
+
 const guests = require('./services/guest.service');
 const purgeGuests = () => guests.cleanup().catch(() => logger.warn('Guest cleanup will retry'));
 purgeGuests();

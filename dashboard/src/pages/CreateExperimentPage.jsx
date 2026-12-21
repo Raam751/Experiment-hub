@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { experimentTemplates, templateSetup } from '../utils/templates';
+import { DraftAssistant, DesignReview } from '../components/ExperimentAssistant';
 import { createExperiment } from '../api';
 import { useIsAdmin } from '../contexts/userHooks';
 
@@ -31,6 +32,7 @@ export default function CreateExperimentPage() {
       {error && <div role="alert" className="error-msg">{error}</div>}
       {step === 0 && <>
         <h2>Define the question</h2><p className="text-muted">What change do you expect to help visitors complete your goal?</p>
+        <DraftAssistant onApply={suggestion => setSetup(current => ({ ...current, ...suggestion }))} />
         <details className="advanced-options"><summary>Optional starting templates</summary><p>Illustrative ideas you can edit. These do not implement a UI or promise an uplift.</p><div className="source-tabs">{experimentTemplates.map(row => <button key={row[0]} type="button" onClick={() => setSetup(s => ({...s,...templateSetup(row)}))}>{row[0]}</button>)}</div></details>
         <label className="form-group field-label">Experiment name<input autoFocus className="form-input" value={setup.name} maxLength={255} required pattern=".*\S.*" onChange={e => change('name',e.target.value)} placeholder="Give this experiment a name" /></label>
         <label className="form-group field-label">Hypothesis<textarea className="form-input" value={setup.hypothesis} maxLength={2000} required onChange={e => change('hypothesis',e.target.value)} placeholder="Changing ___ will increase ___ because ___." /></label>
@@ -51,6 +53,7 @@ export default function CreateExperimentPage() {
         <h2>Ready to build the experiment</h2><dl className="review-list"><dt>Question</dt><dd>{setup.hypothesis}</dd><dt>Goal</dt><dd>{setup.goal}</dd><dt>Conversion definition</dt><dd>{setup.conversion_definition}</dd><dt>Experiences</dt><dd>{setup.control} vs. {setup.treatment} · 50/50 allocation</dd></dl>
         <div className="setup-notice"><strong>Fixed A/B test</strong><p>Allocation stays unchanged while the experiment runs. This is the default for a clear comparison.</p></div>
         <details className="advanced-options"><summary>Advanced: adaptive traffic allocation</summary><label className="check-label"><input type="checkbox" checked={setup.mode === 'adaptive'} onChange={e => change('mode',e.target.checked ? 'adaptive' : 'fixed')} />Enable adaptive mode</label><p>Enables manual Thompson Sampling updates using live outcomes. Updates can reassign returning visitors. Results are descriptive, not a fixed-allocation significance test. This choice is locked when you create the experiment.</p></details>
+        <DesignReview setup={setup} />
         <p className="text-muted">Creating saves a draft. Use the integration sandbox before starting live traffic.</p>
       </>}
       <div className="wizard-actions"><button type="button" className="btn btn-secondary" disabled={busy} onClick={() => step ? setStep(step-1) : navigate('/workspace')}>{step ? 'Back' : 'Cancel'}</button><button className="btn btn-primary" disabled={busy}>{busy ? 'Creating…' : step === 2 ? 'Create experiment' : 'Continue →'}</button></div>

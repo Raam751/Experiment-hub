@@ -96,3 +96,7 @@ export const saveDecision = (id, decision) => request(`/experiments/${id}/decisi
 
 export const assignDemo = (id, userId) => request(`/experiments/${id}/demo/assign`, { method: 'POST', body: JSON.stringify({ user_id: userId }) });
 export const exposeDemo = (id, userId, variantId) => request(`/experiments/${id}/demo/exposure`, { method: 'POST', body: JSON.stringify({ user_id: userId, variant_id: variantId }) });
+
+export const assistantStatus = () => request('/assistant');
+export const askGemini = (task, payload, mock) =>
+  request('/assistant/' + task, { method: 'POST', body: JSON.stringify(mock ? { ...payload, mock: true } : { ...payload, consent: true }) });

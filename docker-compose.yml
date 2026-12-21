@@ -36,6 +36,7 @@ services:
       BANDIT_SERVICE_URL: http://bandit:8000
       BANDIT_API_KEY: internal-service-key-change-me
       NODE_ENV: development
+      GEMINI_MOCK: "${GEMINI_MOCK:-false}"
     depends_on:
       postgres:
         condition: service_healthy

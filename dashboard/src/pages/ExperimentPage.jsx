@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { getExperiment, getVariants, getMetrics, updateExperimentStatus, createVariant, updateVariant, deleteVariant, triggerOptimize } from '../api';
+import { DesignReview } from '../components/ExperimentAssistant';
 import TrafficBar from '../components/TrafficBar';
 import ExperimentResults from '../components/ExperimentResults';
 import ExperimentIntegration from '../components/ExperimentIntegration';
@@ -175,6 +176,7 @@ export default function ExperimentPage() {
         <div className="section-heading"><div><div className="eyebrow">{experiment.mode === 'adaptive' ? 'Adaptive allocation' : 'Fixed A/B test'}</div><h2>Hypothesis</h2><p>{experiment.hypothesis || experiment.description || 'This older experiment has no recorded hypothesis.'}</p></div></div>
         <div className="setup-notice"><strong>{experiment.status === 'draft' ? readyToStart ? 'Ready to connect and try' : 'Complete your allocation' : 'Experiment configuration is locked'}</strong><p>{variants.length} variants · {totalWeight}% allocated · Goal: {experiment.goal}. Starting requires at least two variants, one control, and exactly 100% allocation.</p></div>
         <div className="card"><h3>Conversion definition</h3><p>{experiment.conversion_definition || 'No detailed definition supplied for this older experiment. Confirm the success condition before integrating.'}</p></div>
+        {experiment.status === 'draft' && <DesignReview setup={experiment} variants={variants} />}
         {variants.length > 0 && <TrafficBar variants={variants} />}
       {/* ---- Variants Section ---- */}
       <div className="section">

@@ -58,6 +58,7 @@ app.use('/', require('./routes/runtime.routes'));
 app.use('/internal', require('./routes/internal.routes'));
 app.use(require('./middlewares/auth.middleware').dashboardRequests);
 app.use('/auth', require('./routes/auth.routes'));
+app.use('/assistant', require('./routes/assistant.routes'));
 app.use('/workspace/key', require('./routes/key.routes'));
 app.use('/experiments', require('./routes/experiment.routes'));
 app.use('/experiments', require('./routes/metrics.routes'));
