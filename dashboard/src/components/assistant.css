@@ -24,6 +24,7 @@
 .gemini-actions, .suggestion {
   border-top: 1px solid #c1d3d9; padding-top: 14px; margin-top: 14px;
 }
+.gemini-actions label { display: block; margin: 9px 0; cursor: pointer; }
 .gemini-actions input { margin-right: 8px; accent-color: var(--accent); }
 .gemini-actions small { margin: 5px 0 10px; }
 .suggestion-variants { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(220px,100%),1fr)); gap: 12px; margin-bottom: 12px; }

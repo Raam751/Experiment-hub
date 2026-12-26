@@ -6,7 +6,7 @@ const url = new URL(process.env.SESSION_TEST_DATABASE_URL);
 assert.ok(['localhost','127.0.0.1'].includes(url.hostname) && url.pathname === '/sessioncheck' && !url.search);
 Object.assign(process.env, {
     NODE_ENV: 'test', DATABASE_URL: url.href, REDIS_URL: '',
-    GEMINI_MOCK: 'false', GEMINI_API_KEY: 'test-key-never-send', GEMINI_WORKSPACE_IDS: '', GEMINI_ADMIN_EMAIL: ''
+    GEMINI_MOCK: 'false', GEMINI_API_KEY: 'test-key-never-send', GEMINI_WORKSPACE_IDS: '', GEMINI_ADMIN_EMAIL: '', GEMINI_ACCESS: '', GEMINI_SHARED_DAILY_LIMIT: ''
 });
 const app = require('../src/app');
 const db = require('../src/configs/db');
@@ -39,9 +39,9 @@ async function fixture(role = 'admin', guest = false) {
     const cookie = 'eh_local=' + await sessions.start(user.id);
     return { id: workspace.id, cookie };
 }
-async function request(who, path, body, status) {
+async function request(who, path, body, status, country = "IN") {
     const response = await http('http://127.0.0.1:' + server.address().port + '/assistant/' + path, {
-        method: 'POST', headers: { Cookie: who.cookie, 'Content-Type': 'application/json', 'X-ExperimentHub-Request': '1' },
+        method: 'POST', headers: { Cookie: who.cookie, 'X-Vercel-IP-Country': country, 'Content-Type': 'application/json', 'X-ExperimentHub-Request': '1' },
         body: JSON.stringify({ consent: true, ...body })
     });
     const result = await response.json();
@@ -107,7 +107,59 @@ async function run() {
     assert.equal((await request(a,'draft',{ ...preview, idea },200)).suggestion.control_key,'lesson_terminal');
     assert.equal((await request(a,path,{ ...preview, ...live },200)).mock,true);
     assert.equal(prompts.length,3);
-    console.log('PASS: consent, roles, tenants, live snapshots, draft and review, redaction, minute and concurrent daily limits');
+    Object.assign(process.env, {
+        GEMINI_MOCK: 'false', GEMINI_API_KEY: 'test-key-never-send',
+        GEMINI_ACCESS: 'shared', GEMINI_ADMIN_EMAIL: 'restricted@example.test',
+        GEMINI_WORKSPACE_IDS: '1', GEMINI_SHARED_DAILY_LIMIT: '6'
+    });
+    const guest = await fixture('admin', true), viewer = await fixture('viewer'), member = await fixture();
+    const sharedDraft = { idea, eligible: true };
+    await db.query('DELETE FROM shared_assistant_usage');
+    await request({ cookie: '' }, 'draft', sharedDraft, 401);
+    await request(guest, 'draft', { idea }, 400);
+    await request(guest, 'draft', { ...sharedDraft, consent: false }, 400);
+    await request(guest, 'draft', sharedDraft, 403, 'DE');
+    await request(guest, path, { ...live, eligible: true }, 404);
+    await request(guest, 'history', { eligible: true }, 403);
+    await request(viewer, 'history', { eligible: true }, 403);
+    await request(viewer, 'review', { eligible: true }, 403);
+    assert.equal(prompts.length, 3);
+    for (const who of [viewer, guest, member]) {
+        const status = await http('http://127.0.0.1:' + server.address().port + '/assistant', {
+            headers: { Cookie: who.cookie, 'X-ExperimentHub-Request': '1' }
+        });
+        assert.deepEqual(await status.json(), {
+            enabled: true, shared: true, blocked: false, mock: false, workspaceLimit: who === guest ? 3 : 10
+        });
+        assert.deepEqual((await request(who, 'draft', sharedDraft, 200)).suggestion, draft);
+    }
+    const demo = await fixture('admin', true);
+    const { rows: [sample] } = await db.query(`INSERT INTO experiments(workspace_id,name,goal,hypothesis,created_by)
+        SELECT workspace_id,'Demo','Completed','Short exercise',id FROM users WHERE workspace_id=$1 RETURNING id`,[demo.id]);
+    for (const v of rows) {
+        const {rows: [variant]} = await db.query('INSERT INTO variants(experiment_id,name,weight,is_control) VALUES ($1,$2,50,$3) RETURNING id', [sample.id, v.name, v.control]);
+        await db.query(`INSERT INTO metrics(experiment_id,variant_id,source,exposures,conversions)
+            VALUES ($1,$2,'demo',50,$3),($1,$2,'live',1000,999)`, [sample.id, variant.id, v.conversions]);
+    }
+    await request(demo,sample.id + '/insights',{ ...live, eligible:true },400);
+    await request(demo,sample.id + '/insights',{ ...live, eligible:true, source:'demo' },200);
+    assert.equal(prompts.at(-1).dataset, 'simulated practice data');
+    assert.deepEqual(prompts.at(-1).variants, rows);
+    assert.equal(await usage.reserveShared(guest.id, 3, 6), null);
+    assert.equal(await usage.reserveShared(guest.id, 2, 6), 'workspace');
+    assert.equal((await db.query('SELECT requests FROM shared_assistant_usage')).rows[0].requests, 5);
+    const fresh = await Promise.all(Array.from({ length: 5 }, () => fixture('admin',true)));
+    const concurrent = await Promise.all(fresh.map(w => usage.reserveShared(w.id,3,6)));
+    assert.equal(concurrent.filter(value => value === null).length,1);
+    assert.equal(concurrent.filter(value => value === 'shared').length,4);
+    await db.query('DELETE FROM workspaces WHERE id=$1', [guest.id]);
+    await request(await fixture('admin',true), 'draft', sharedDraft, 429);
+    assert.equal(prompts.length,7);
+    await db.query("UPDATE shared_assistant_usage SET usage_day = usage_day - 1");
+    assert.equal(await usage.reserveShared(member.id,10,6),null);
+    assert.equal((await db.query('SELECT requests FROM shared_assistant_usage')).rows[0].requests,1);
+    await db.query('DELETE FROM shared_assistant_usage');
+    console.log('PASS: consent, tenants, guest and viewer access, snapshot sources, shared cap, concurrency, expiry and UTC reset');
 }
 run().catch(err => { console.error(err); process.exitCode = 1; }).finally(async () => {
     global.fetch = http;

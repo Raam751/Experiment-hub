@@ -44,7 +44,7 @@ export function reviewChecks({ hypothesis, goal, conversion_definition: definiti
   return notes;
 }
 
-export function resultsContext(metrics, mode, source) {
+export function resultsContext(metrics, mode, source, guest = false) {
   const rows = metrics.map(m => ({
     name: m.variant_name, control: m.is_control,
     exposures: Number(m.exposures), conversions: Number(m.conversions)
@@ -67,5 +67,5 @@ export function resultsContext(metrics, mode, source) {
     notes.push('A rate difference alone cannot establish a winner.');
   }
   return { notes, snapshot: JSON.stringify(rows),
-    canAsk: Boolean(source === 'live' && complete && rows.some(r => r.conversions)) };
+    canAsk: Boolean(source === (guest ? 'demo' : 'live') && complete && rows.some(r => r.conversions)) };
 }

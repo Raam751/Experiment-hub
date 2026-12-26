@@ -31,6 +31,9 @@ test('insight calculations separate percentage points from lift and label adapti
   const demo = resultsContext(rows, 'adaptive', 'demo');
   assert.match(demo.notes.join(' '), /Simulated.*Adaptive.*\+7\.5 percentage points/);
   assert.equal(demo.canAsk, false);
+  assert.equal(resultsContext(rows, 'adaptive', 'demo', true).canAsk, true);
+  assert.equal(resultsContext(rows, 'fixed', 'live', true).canAsk, false);
+  assert.equal(resultsContext(rows, 'fixed', 'legacy', true).canAsk, false);
   assert.equal(resultsContext(rows, 'fixed', 'legacy').canAsk, false);
   assert.ok(resultsContext(rows, 'fixed', 'live').canAsk);
   assert.match(resultsContext([rows[0], { ...rows[1], conversions: 30, exposures: 100 }], 'fixed', 'live').notes[0], /-14\.0/);

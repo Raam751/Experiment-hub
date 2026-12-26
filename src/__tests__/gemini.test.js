@@ -10,7 +10,7 @@ const reply = output => ({ status: 'completed', steps: [
     { type: 'thought' }, { type: 'model_output', content: [{ type: 'text', text: JSON.stringify(output) }] }
 ] });
 beforeEach(() => {
-    process.env = { ...original, GEMINI_MOCK: 'false', GEMINI_API_KEY: 'synthetic-local-key', GEMINI_WORKSPACE_IDS: '15', GEMINI_ADMIN_EMAIL: '' };
+    process.env = { ...original, GEMINI_MOCK: 'false', GEMINI_API_KEY: 'synthetic-local-key', GEMINI_WORKSPACE_IDS: '15', GEMINI_ADMIN_EMAIL: '', GEMINI_ACCESS: '', GEMINI_SHARED_DAILY_LIMIT: '' };
     jest.spyOn(global, 'fetch').mockResolvedValue(Response.json(reply(draft)));
 });
 afterEach(() => { jest.restoreAllMocks(); process.env = original; });
@@ -34,6 +34,28 @@ test('restricting access to one admin also enforces workspace, role and permanen
     expect(enabled({ ...owner, workspace_id: 16 })).toBe(false);
     expect(enabled({ ...owner, role: 'viewer' })).toBe(false);
     expect(enabled({ ...owner, expires_at: 'soon' })).toBe(false);
+});
+
+test('shared mode opens other workspaces, viewers and expiring sessions without enabling anonymous calls', () => {
+    process.env.GEMINI_ACCESS = 'shared';
+    process.env.GEMINI_ADMIN_EMAIL = 'owner@example.test';
+    const member = { role: 'admin', workspace_id: 27 };
+    expect(enabled(member)).toBe(true);
+    expect(enabled({ ...member, role: 'viewer' })).toBe(true);
+    expect(enabled({ ...member, expires_at: 'soon' })).toBe(true);
+    expect(enabled(null)).toBe(false);
+    expect(enabled({ ...member, role: 'invalid' })).toBe(false);
+    process.env.GEMINI_SHARED_DAILY_LIMIT = 'bad';
+    expect(enabled(member)).toBe(false);
+    delete process.env.GEMINI_SHARED_DAILY_LIMIT;
+    delete process.env.GEMINI_API_KEY;
+    expect(enabled(member)).toBe(false);
+});
+
+test('unsupported and paid-only country hints prevent shared free-tier requests', () => {
+    const blocked = require('../configs/geminiRegions');
+    for (const country of ['DE', 'GB', 'ch', 'IS', 'NO', 'XX', 'unknown']) expect(blocked(country)).toBe(true);
+    for (const country of ['IN', 'us', 'CA', 'JP']) expect(blocked(country)).toBe(false);
 });
 
 test('draft uses a stateless structured request with no tools or embedded credentials', async () => {

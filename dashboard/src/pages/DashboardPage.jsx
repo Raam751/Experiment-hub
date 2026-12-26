@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { getExperiments, getExperimentStats, deleteExperiment } from '../api';
+import { DraftAssistant } from '../components/ExperimentAssistant';
 import { useIsAdmin, useUser } from '../contexts/userHooks';
 
 export default function DashboardPage() {
@@ -59,6 +60,7 @@ export default function DashboardPage() {
           </button>
         )}
       </header>
+      {!isAdmin && <DraftAssistant />}
       {stats && (
         <dl className="workspace-stats">
           {[

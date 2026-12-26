@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { experimentTemplates, templateSetup } from '../utils/templates';
 import { DraftAssistant, DesignReview } from '../components/ExperimentAssistant';
 import { createExperiment } from '../api';
@@ -8,6 +8,7 @@ import { useIsAdmin } from '../contexts/userHooks';
 export default function CreateExperimentPage() {
   const navigate = useNavigate();
   const isAdmin = useIsAdmin();
+  const [params] = useSearchParams();
   const [step, setStep] = useState(0);
   const [setup, setSetup] = useState({ name: '', hypothesis: '', goal: '', conversion_definition: '', control: '', treatment: '', control_description: '', treatment_description: '', control_key: '', treatment_key: '', mode: 'fixed' });
   const [busy, setBusy] = useState(false);
@@ -32,7 +33,7 @@ export default function CreateExperimentPage() {
       {error && <div role="alert" className="error-msg">{error}</div>}
       {step === 0 && <>
         <h2>Define the question</h2><p className="text-muted">What change do you expect to help visitors complete your goal?</p>
-        <DraftAssistant onApply={suggestion => setSetup(current => ({ ...current, ...suggestion }))} />
+        <DraftAssistant defaultOpen={params.get('assistant') === 'open'} onApply={suggestion => setSetup(current => ({ ...current, ...suggestion }))} />
         <details className="advanced-options"><summary>Optional starting templates</summary><p>Illustrative ideas you can edit. These do not implement a UI or promise an uplift.</p><div className="source-tabs">{experimentTemplates.map(row => <button key={row[0]} type="button" onClick={() => setSetup(s => ({...s,...templateSetup(row)}))}>{row[0]}</button>)}</div></details>
         <label className="form-group field-label">Experiment name<input autoFocus className="form-input" value={setup.name} maxLength={255} required pattern=".*\S.*" onChange={e => change('name',e.target.value)} placeholder="Give this experiment a name" /></label>
         <label className="form-group field-label">Hypothesis<textarea className="form-input" value={setup.hypothesis} maxLength={2000} required onChange={e => change('hypothesis',e.target.value)} placeholder="Changing ___ will increase ___ because ___." /></label>

@@ -27,7 +27,7 @@ In this simulation, the shorter form recorded **15 more payments** (+7.5 percent
 | **Interpret results** | Explore a possible explanation for the observed gap in live conversion rates. |
 | **Past experiments** | Suggest a follow-up test from up to three completed experiments. |
 
-The public demo uses local checks only. In enabled workspaces, admins confirm each request. ExperimentHub calculates the metrics. You decide what to ship. [Setup and privacy →](docs/AI_PLAN.md)
+Choose **Try live demo**, then **Draft from an idea** or **Interpret results** with simulated checkout data. Registered admins can also review live results and past tests. Viewers can preview their own ideas. Gemini requires eligibility and consent, with a shared quota. Local checks remain available. [Setup and privacy →](docs/AI_PLAN.md)
 
 ## Connect your app
 
@@ -51,7 +51,7 @@ flowchart LR
     App["Your server + JS SDK"] -->|Workspace key| API
     API --> DB[(PostgreSQL)]
     API -.-> Cache[Optional Redis cache]
-    API -.->|Admin opt-in| AI[Gemini]
+    API -.->|User opt-in| AI[Gemini]
     API -->|Outcomes| Opt[FastAPI optimizer]
     Opt -->|Traffic weights| API
 ```
@@ -61,7 +61,7 @@ flowchart LR
 | Will returning visitors see the same UI? | Assignments stay stable under fixed weights. Adaptive updates can move visitors. | [Bucket boundaries](src/__tests__/assignment.test.js) |
 | Can retries inflate conversions? | Duplicate events count once. A conversion requires a matching exposure. | [Event lifecycle](tests/workflow_smoke.py) |
 | Can one workspace access another? | The API scopes dashboard requests and SDK keys to a workspace. | [Workspace isolation](tests/workspaces.cjs) |
-| Who can use Gemini? | The API checks workspace access, admin role, consent and usage limits. | [Assistant integration tests](tests/assistant.cjs) |
+| Who can use Gemini? | The API checks session, role, data source, consent and shared usage limits. | [Assistant integration tests](tests/assistant.cjs) |
 | How does adaptive traffic work? | Thompson sampling estimates weights. The API rolls back incomplete updates. | [Sampling](bandit-service/test_thompson.py) · [Rollback](src/__tests__/internal.weights.test.js) |
 
 [Architecture notes](docs/ARCHITECTURE.md) · [Run the tests](docs/DEVELOPMENT.md#test-it-yourself) · [Scope and limitations](docs/ARCHITECTURE.md#scope-and-limitations)

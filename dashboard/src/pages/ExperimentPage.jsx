@@ -164,6 +164,7 @@ export default function ExperimentPage() {
         {guest && <section className="card guest-guide">
           <div><h3>Try the experiment</h3><p>Compare conversion rates below or simulate another visitor in Sandbox.</p></div>
           <div className="trial-actions">
+            <button className="btn btn-secondary" onClick={() => navigate('/experiments/new?assistant=open')}>Draft from an idea</button>
             <button className="btn btn-secondary" onClick={() => go('demo')}>Open sandbox</button>
             {experiment.mode === 'adaptive' && isRunning && <button className="btn btn-primary" disabled={optimizing || !hasData} onClick={handleOptimize}>{optimizing ? 'Running optimizer…' : 'Optimize demo traffic'}</button>}
           </div>

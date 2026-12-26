@@ -51,12 +51,12 @@ Other uses follow the same pattern: a thumbnail can measure playback started; na
 
 “ExperimentHub separates experiment configuration from experience implementation. A PM defines the question, experiences and success condition; a developer maps variant IDs to product behavior and instruments the lifecycle. The sandbox demonstrates assignment, exposure validation, deduplication and conversion attribution without polluting live metrics. The same contract supports payment flows, layouts, assets and campaigns, within the current binary-outcome model.”
 
-Be candid about boundaries: no visual website editor, automatic signup/payment detection, campaign sender, preference survey, automated winner selection, or production-grade attribution window. The demo uses rule-based guidance. [Gemini assistance](AI_PLAN.md) is optional in configured permanent workspaces.
+Be candid about boundaries: no visual website editor, automatic signup/payment detection, campaign sender, preference survey, automated winner selection, or production-grade attribution window. In shared mode, [Gemini assistance](AI_PLAN.md) is optional in demo and permanent workspaces. On the demo results screen, choose **Draft from an idea** or **Interpret results**. Use synthetic content only. The application keeps demo results separate from live data.
 
 ## Troubleshooting
 
 - **Cannot reach API:** check the API is running and frontend API URL/proxy is configured; `/health` checks liveness and `/ready` checks basic DB access.
-- **Missing columns:** apply all migrations through 012 to the database actually used by the API.
+- **Missing columns:** apply all migrations through 013 to the database actually used by the API.
 - **Sandbox unavailable:** use admin access and a draft/running experiment with at least two variants totaling 100%.
 - **Conversion rejected:** record matching exposure first. Use the same visitor and variant.
 - **Old records lack definitions:** migration preserves them without inventing descriptions. Confirm the success condition before integration; create a new fully specified experiment for a fresh comparison.

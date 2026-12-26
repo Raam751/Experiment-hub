@@ -21,8 +21,11 @@ if (process.env.DASHBOARD_DIST) {
 
 // Verify an optional single-admin restriction without sending a prompt or logging identity.
 const restrictedAdmin = process.env.GEMINI_ADMIN_EMAIL?.trim();
-if (restrictedAdmin) {
-    const gemini = require('./services/gemini.service');
+const gemini = require('./services/gemini.service');
+if (gemini.shared()) {
+    if (process.env.GEMINI_API_KEY?.trim() && gemini.dailyLimit()) logger.info('Shared Gemini access configured');
+    else logger.warn('Shared Gemini access unavailable. Check provider key and usage limit.');
+} else if (restrictedAdmin) {
     pool.query(`SELECT u.email, u.workspace_id, u.role, w.expires_at
                 FROM users u JOIN workspaces w ON w.id = u.workspace_id
                 WHERE u.email = $1`, [restrictedAdmin])
