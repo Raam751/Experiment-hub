@@ -17,9 +17,9 @@ The builder creates a draft and a 50/50 pair in one transaction. [A rollback tes
 
 ## Assignment
 
-The backend hashes `experimentId:userId` with SHA-256, converts the first eight hex characters to an integer, and takes modulo 100. It maps the bucket to ordered variant weight ranges. The API reads configuration from Redis or PostgreSQL and computes the assignment without storing a row for each visitor.
+The backend hashes `experimentId:userId` with SHA-256, converts the first eight hex characters to an integer, and takes modulo 100. It maps the bucket to ordered variant weight ranges. Fixed tests use this calculation directly and can read configuration from Redis.
 
-An unchanged configuration gives the same assignment. Adaptive weight changes can move a returning visitor to another variant.
+In adaptive tests, the first assignment persists in PostgreSQL before exposure. The API reads current weights under a shared experiment lock, so a simultaneous optimizer update cannot split that decision. A unique key on experiment, data source and visitor resolves concurrent first visits. Dashboard previews only read. Live and demo assignments are separate. A direct exposure can establish an assignment if one does not exist, and a conflicting exposure is rejected. Identity still depends on the integrating app sending the same visitor ID.
 
 ## Events and metrics
 
@@ -35,9 +35,19 @@ Fixed tests use the original weights throughout. The dashboard displays observed
 
 ## Adaptive allocation
 
-For each variant, Python samples from `Beta(1 + conversions, 1 + exposures - conversions)` 10,000 times. The fraction of simulations where a variant has the largest sampled conversion rate determines its allocation, rounded to integer weights totaling 100%.
+For each variant, Python samples from `Beta(1 + conversions, 1 + exposures - conversions)` 10,000 times. The fraction of simulations won gives the proposed share. The optimizer raises shares below the floor, divides the remainder proportionally among the other arms, then uses largest-remainder rounding to total 100%.
 
-The callback checks that the experiment is running and adaptive, validates a complete allocation, updates weights in a transaction, and invalidates cached configuration. An admin triggers the update. It changes traffic weights without declaring statistical significance or shipping a winner.
+| Setting when creating an adaptive experiment | Default | Accepted values |
+| --- | --- | --- |
+| `min_exposures` per variant | 100 | 20–1,000,000 unique exposed visitors |
+| `min_weight` per variant | 5% | 1–49 whole percentage points, feasible across all arms |
+| `optimizer_interval_minutes` | 60 for permanent workspaces, 0 for guests | 0 (manual), 15, 60, 360 or 1440 |
+
+Thresholds lock at creation. Manual and scheduled optimization both require every arm to meet the exposure threshold. The API skips repeated calls with unchanged exposure and conversion totals. A late conversion counts as new evidence. The minimum is an operational guard, not a power calculation or a declaration of significance.
+
+Admins can change the schedule with `PATCH /experiments/:id/optimizer-schedule` and a JSON body such as `{"optimizer_interval_minutes": 15}`. A guest can only trigger a manual update on demo results. When an experiment starts or resumes, PostgreSQL stores the next check time. The API looks for overdue live experiments at startup and once per minute, processing up to 20 sequentially per poll. Scheduled work resumes when the API wakes. An always-on API is needed for predictable timing.
+
+Manual and scheduled requests share a two-minute PostgreSQL claim. The API releases the database connection while Python computes. The authenticated callback must consume that run ID once, under lock, while the experiment remains running and adaptive. It validates IDs, minimum shares and the total before committing all weights and invalidating cached configuration. Pausing, ending or changing the schedule cancels pending callbacks. Failed runs leave the last committed split in place.
 
 ## Dashboard sessions
 
@@ -51,8 +61,8 @@ ExperimentHub is a working prototype for binary outcomes.
 
 - A conversion measures a completed action. Ratings, revenue, duration and cross-device attribution are outside the current model.
 - Wilson intervals describe uncertainty in individual rates. Testing the difference, calculating power and setting a stopping rule remain separate tasks.
-- Adaptive reallocation can expose a visitor to multiple variants. Those results are descriptive, and fixed-test intervals are not shown.
+- Adaptive results are descriptive. Historical visitors who saw multiple versions before migration 014 may still appear in more than one arm. Changing visitor IDs can also cross arms.
 - One workspace per signup. Team invites, email verification and password reset are not available. Use a password manager.
 - Access checks run in the Express API. Keep database credentials private and never roll back to a single-workspace API against a database containing multiple tenants.
 - No visual website editor, guardrail metrics or automatic deployment of an experience.
-- Further production work includes persistent/versioned assignments, concurrency-safe configuration changes, stronger operational monitoring, and dependency security updates.
+- Further production work includes assignment retention policies, auditing historical allocations, monitoring scheduler lag and dependency security updates.

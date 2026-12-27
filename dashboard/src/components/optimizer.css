@@ -1,0 +1,36 @@
+.optimizer-settings, .optimizer-progress {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 1rem;
+  margin: 1rem 0;
+}
+.optimizer-settings small, .optimizer-panel small {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  font-weight: 400;
+  margin-top: .3rem;
+}
+.optimizer-settings .form-input, .optimizer-panel select { display:block; width:100%; margin-top: .35rem; }
+.optimizer-head { display: flex; flex-wrap: wrap; align-items: center; gap: .9rem; justify-content: space-between; }
+.optimizer-head h3 { margin: .25rem 0; }
+.optimizer-panel .optimizer-progress > div {
+  padding: .85rem 1rem;
+  background: var(--bg-secondary);
+  border-radius: .6rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.optimizer-progress progress {
+  width: 100%;
+  height: .6rem;
+  display: block;
+  margin: .65rem 0;
+  accent-color: var(--accent);
+}
+.optimizer-times { font-variant-numeric: tabular-nums; }
+.optimizer-panel .optimizer-head > label { min-width: 12rem; }
+@media (max-width: 560px) {
+  .optimizer-panel .optimizer-head > label, .optimizer-panel button { width: 100%; }
+}
+.wizard-card .optimizer-settings .field-label + .field-label { margin-top: 0; }

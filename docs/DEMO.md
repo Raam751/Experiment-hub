@@ -45,7 +45,7 @@ Other uses follow the same pattern: a thumbnail can measure playback started; na
 - Observed rates and relative lift are descriptive. Fixed tests show per-variant Wilson intervals, not a significance test of the difference or an automatic stopping rule.
 - Monthly scenarios use eligible traffic × the observed absolute rate difference. They assume full rollout and stable rates; they are not forecasts. Both variants need exposures. Traffic and target inputs start blank.
 - Plan duration and sample size before a real decision. End the experiment when appropriate and record a rationale. Ending does not deploy a variant.
-- Adaptive mode is optional and locked at creation. Manual Thompson Sampling updates use live data only and may reassign returning visitors. It is not GenAI or a fixed-test significance claim.
+- For an adaptive test, select **Adaptive · Thompson sampling** in the final builder step. Set exposures per variant, the minimum share and the check interval. In **Review results**, watch progress for each variant. New traffic can shift after all arms qualify. Use the same visitor ID before and after an update to show that returning visitors stay on their original variant. Permanent workspaces use live outcomes only. Guest demos use manual checks with simulated data.
 
 ## Interview explanation
 

@@ -40,7 +40,7 @@ export function reviewChecks({ hypothesis, goal, conversion_definition: definiti
       !/keep|unchanged/i.test(v.description))) {
     notes.push('Check whether the treatment changes several things at once. Isolate the change you want to measure.');
   }
-  if (mode === 'adaptive') notes.push('Traffic updates can move returning visitors. Treat comparisons as descriptive.');
+  if (mode === 'adaptive') notes.push('Traffic updates affect new visitors. Treat comparisons as descriptive.');
   return notes;
 }
 
@@ -53,7 +53,7 @@ export function resultsContext(metrics, mode, source, guest = false) {
   const notes = [];
   if (source === 'demo') notes.push('Simulated outcomes are for practice. Validate any idea with live visitors.');
   if (source === 'legacy') notes.push('The origins of these historical events are unknown.');
-  if (mode === 'adaptive') notes.push('Adaptive weights can move repeat visitors between variants.');
+  if (mode === 'adaptive') notes.push('Adaptive weights change the mix of incoming visitors over time.');
   const complete = baseline && rows.length >= 2 && rows.every(r =>
     r.exposures > 0 && r.conversions >= 0 && r.conversions <= r.exposures);
   if (!complete) notes.push('Check exposure tracking and collect observations for every variant before comparing rates.');

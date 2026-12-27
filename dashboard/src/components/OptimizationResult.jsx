@@ -17,7 +17,7 @@ export default function OptimizationResult({ beforeWeights, afterWeights, varian
       <div className="optimize-result-header">
         <strong>Thompson Sampling Result</strong>
         <span className="text-muted" style={{ fontSize: '0.85rem' }}>
-          Bayesian bandit recalculated optimal traffic allocation
+          Updated shares apply to new visitors
         </span>
       </div>
 
@@ -36,8 +36,8 @@ export default function OptimizationResult({ beforeWeights, afterWeights, varian
                   <div className="before-after-value">{before}%</div>
                 </div>
                 <div className="before-after-arrow">
-                  {diff > 0 && <span className="arrow-up">+{diff}%</span>}
-                  {diff < 0 && <span className="arrow-down">{diff}%</span>}
+                  {diff > 0 && <span className="arrow-up">+{diff} pp</span>}
+                  {diff < 0 && <span className="arrow-down">{diff} pp</span>}
                   {diff === 0 && <span className="arrow-neutral">--</span>}
                 </div>
                 <div className="before-after-col">

@@ -16,6 +16,16 @@
 
 ## Configuration and deployment
 
+### Upgrading adaptive experiments
+
+Coordinate the API, Python service and dashboard release. Pause writes during the migration, back up PostgreSQL, then run `npm run migrate --prefix src` against the target database before starting the updated API. The optimizer and callback now exchange an expiring run ID. Mixed versions can reject updates.
+
+Migration 014 keeps existing schedules manual. It pins adaptive visitors to their earliest known exposure per source and leaves previous events intact. A prior assignment without an exposure cannot be recovered. Running and paused adaptive experiments below the new floor transfer just enough future traffic from larger variants to restore exploration. For more than 20 arms the migration reduces the floor to a feasible whole percentage. More than 100 arms cannot fit a positive floor in 100 buckets and require manual review. Fixed experiments retain their allocation.
+
+Migration 014 saves the original weights and timestamps for affected experiments in `optimizer_014_previous_weights` before rebalancing. This is a targeted rollback record. It does not replace a full backup. Review later allocation changes before restoring any old split.
+
+The API polls while running and checks overdue work on startup. An idle host can delay checks. Review the schedule and last update under **Review results** after deploying.
+
 The Node API reads `src/.env`. The dashboard reads Vite environment variables at build time. Python reads process environment variables.
 
 - **Node:** `NODE_ENV=production`, `DATABASE_URL`, `FRONTEND_URL`, optional `REDIS_URL`, `BANDIT_SERVICE_URL`, `BANDIT_API_KEY`, and `RUNTIME_API_KEY`.

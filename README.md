@@ -43,7 +43,7 @@ Your app renders each experience and confirms the outcome. Keep the workspace ke
 
 ## Architecture
 
-Fixed allocation is the default. In adaptive mode, an admin can ask the Python optimizer to recalculate the traffic split.
+Fixed allocation is the default. New adaptive experiments check for fresh outcomes hourly. By default, each variant needs **100 exposed visitors** and keeps **at least 5%** of new traffic. Set both thresholds in the builder and change the schedule in **Review results**.
 
 ```mermaid
 flowchart LR
@@ -58,11 +58,11 @@ flowchart LR
 
 | Engineering question | Behavior | Tests |
 | --- | --- | --- |
-| Will returning visitors see the same UI? | Assignments stay stable under fixed weights. Adaptive updates can move visitors. | [Bucket boundaries](src/__tests__/assignment.test.js) |
+| Will returning visitors see the same UI? | Fixed tests use stable buckets. Adaptive tests store the visitor’s first assignment in PostgreSQL. | [Bucket boundaries](src/__tests__/assignment.test.js) · [Repeat visits](tests/adaptive.cjs) |
 | Can retries inflate conversions? | Duplicate events count once. A conversion requires a matching exposure. | [Event lifecycle](tests/workflow_smoke.py) |
 | Can one workspace access another? | The API scopes dashboard requests and SDK keys to a workspace. | [Workspace isolation](tests/workspaces.cjs) |
 | Who can use Gemini? | The API checks session, role, data source, consent and shared usage limits. | [Assistant integration tests](tests/assistant.cjs) |
-| How does adaptive traffic work? | Thompson sampling estimates weights. The API rolls back incomplete updates. | [Sampling](bandit-service/test_thompson.py) · [Rollback](src/__tests__/internal.weights.test.js) |
+| How does adaptive traffic work? | Thompson sampling shifts new traffic within configured limits. The API rejects stale and incomplete updates. | [Sampling](bandit-service/test_thompson.py) · [Rollback](src/__tests__/internal.weights.test.js) |
 
 [Architecture notes](docs/ARCHITECTURE.md) · [Run the tests](docs/DEVELOPMENT.md#test-it-yourself) · [Scope and limitations](docs/ARCHITECTURE.md#scope-and-limitations)
 

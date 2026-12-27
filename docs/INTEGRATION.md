@@ -52,4 +52,6 @@ const match = await hub.assign(experimentId, visitorId);
 
 `POST /experiments/:id/assign` returns a `variant.id` for tracking and a `variant.implementation_key` for rendering. If the key is blank, the API supplies `variant_<id>`. Only render keys your application supports. If assignment fails or the key is unknown, show the ordinary experience without recording exposure.
 
+Reuse the same visitor ID across sessions. For adaptive experiments, the server saves the first assignment before exposure. Subsequent traffic changes only affect new IDs. Report exposure once the selected experience is visible and retain that assignment for delayed conversions. A different ID, including an account ID substituted for a cookie midway through a visit, is a new visitor to ExperimentHub.
+
 For example, GitGuru uses `lesson_terminal` to start with a command prompt and `lesson_visual` to start with a clickable command board. Both run the same lesson engine. The client records an exposure once the assigned interface is visible and a conversion when the engine validates the first lesson. This tests the starting interface. Learners may still switch modes. The local sample checks the integration.

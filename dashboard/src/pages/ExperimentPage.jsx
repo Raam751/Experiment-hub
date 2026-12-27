@@ -8,6 +8,7 @@ import ExperimentIntegration from '../components/ExperimentIntegration';
 import IntegrationSandbox from '../components/IntegrationSandbox';
 import DemoStorefront from '../components/DemoStorefront';
 import OptimizationResult from '../components/OptimizationResult';
+import OptimizerPanel from '../components/OptimizerPanel';
 import { useIsAdmin, useUser } from '../contexts/userHooks';
 
 export default function ExperimentPage() {
@@ -126,9 +127,9 @@ export default function ExperimentPage() {
   };
 
   const isRunning = experiment.status === 'running';
-  const hasData = connectionMetrics.some(m => Number(m.exposures) > 0);
+  const belowFloor = experiment.mode === 'adaptive' && variants.some(v => v.weight < experiment.min_weight);
   const totalWeight = variants.reduce((sum, v) => sum + Number(v.weight), 0);
-  const readyToStart = variants.length >= 2 && totalWeight === 100 && variants.filter(v => v.is_control).length === 1;
+  const readyToStart = !belowFloor && variants.length >= 2 && totalWeight === 100 && variants.filter(v => v.is_control).length === 1;
 
   return (
     <div className="container">
@@ -166,16 +167,23 @@ export default function ExperimentPage() {
           <div className="trial-actions">
             <button className="btn btn-secondary" onClick={() => navigate('/experiments/new?assistant=open')}>Draft from an idea</button>
             <button className="btn btn-secondary" onClick={() => go('demo')}>Open sandbox</button>
-            {experiment.mode === 'adaptive' && isRunning && <button className="btn btn-primary" disabled={optimizing || !hasData} onClick={handleOptimize}>{optimizing ? 'Running optimizer…' : 'Optimize demo traffic'}</button>}
           </div>
-          {optimizeResult && <OptimizationResult beforeWeights={beforeWeights} afterWeights={optimizeResult.updated_weights || []} variants={variants} />}
         </section>}
+        {experiment.mode === 'adaptive' && isRunning && (guest || source === 'live') && loadedSource === source &&
+          <OptimizerPanel experiment={experiment} metrics={metrics} variants={variants} guest={guest} isAdmin={isAdmin}
+            refresh={fetchData} busy={optimizing} optimize={handleOptimize}>
+            {optimizeResult && optimizeResult.experiment_id === experiment.id &&
+              <OptimizationResult beforeWeights={beforeWeights} afterWeights={optimizeResult.updated_weights || []} variants={variants} />}
+          </OptimizerPanel>}
         {loadedSource !== source ? <div className="empty-state" role="status">Loading {source} results…</div> : <ExperimentResults key={`${experiment.id}-${source}`} experiment={experiment} metrics={metrics} source={source} onSource={value => go('results',value)} onRefresh={fetchData} onConnect={() => go('connect')} onDemo={() => go('demo')} onChanged={fetchData} isAdmin={isAdmin} />}
-        {experiment.mode === 'adaptive' && isAdmin && isRunning && source === 'live' && <details className="advanced-options card"><summary>Advanced: update live traffic allocation</summary><p>Thompson Sampling uses only live visitor outcomes. Updating weights may reassign returning visitors. It is not a winner declaration.</p><button className="btn btn-primary" disabled={optimizing || !hasData} onClick={handleOptimize}>{optimizing ? 'Updating…' : hasData ? 'Recalculate live allocation' : 'Waiting for live outcomes'}</button>{optimizeResult && <OptimizationResult beforeWeights={beforeWeights} afterWeights={optimizeResult.updated_weights || []} variants={variants} />}</details>}
       </>}
       {tab === 'setup' && <>
         <div className="section-heading"><div><div className="eyebrow">{experiment.mode === 'adaptive' ? 'Adaptive allocation' : 'Fixed A/B test'}</div><h2>Hypothesis</h2><p>{experiment.hypothesis || experiment.description || 'This older experiment has no recorded hypothesis.'}</p></div></div>
         <div className="setup-notice"><strong>{experiment.status === 'draft' ? readyToStart ? 'Ready to connect and try' : 'Complete your allocation' : 'Experiment configuration is locked'}</strong><p>{variants.length} variants · {totalWeight}% allocated · Goal: {experiment.goal}. Starting requires at least two variants, one control, and exactly 100% allocation.</p></div>
+        {experiment.mode === 'adaptive' && <p className={belowFloor ? 'error-msg' : 'text-muted'}>
+          Each variant needs at least {experiment.min_weight}% traffic and {experiment.min_exposures} exposures before optimization.
+          {' '}{experiment.optimizer_interval_minutes ? `Automatic checks every ${experiment.optimizer_interval_minutes} minutes while running.` : 'Manual updates only.'}
+        </p>}
         <div className="card"><h3>Conversion definition</h3><p>{experiment.conversion_definition || 'No detailed definition supplied for this older experiment. Confirm the success condition before integrating.'}</p></div>
         {experiment.status === 'draft' && <DesignReview setup={experiment} variants={variants} />}
         {variants.length > 0 && <TrafficBar variants={variants} />}

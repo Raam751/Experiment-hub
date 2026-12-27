@@ -79,6 +79,11 @@ export const getMetrics = (expId, compute = false, source = 'live') =>
 export const triggerOptimize = (expId) =>
   request(`/experiments/${expId}/optimize`, { method: 'POST' });
 
+export const updateOptimizerSchedule = (expId, minutes) =>
+  request(`/experiments/${expId}/optimizer-schedule`, {
+    method: 'PATCH', body: JSON.stringify({ optimizer_interval_minutes: minutes })
+  });
+
 // Simulate
 export const simulateTraffic = (expId, userCount, conversionRates) =>
   request(`/experiments/${expId}/simulate`, {

@@ -3,11 +3,14 @@ import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { experimentTemplates, templateSetup } from '../utils/templates';
 import { DraftAssistant, DesignReview } from '../components/ExperimentAssistant';
 import { createExperiment } from '../api';
-import { useIsAdmin } from '../contexts/userHooks';
+import { useIsAdmin, useUser } from '../contexts/userHooks';
+import { OptimizerFields } from '../components/OptimizerPanel';
 
 export default function CreateExperimentPage() {
   const navigate = useNavigate();
   const isAdmin = useIsAdmin();
+  const guest = Boolean(useUser()?.expires_at);
+  const [optimizer,setOptimizer] = useState({ min_exposures: '100', min_weight: '5', optimizer_interval_minutes: guest ? 0 : 60 });
   const [params] = useSearchParams();
   const [step, setStep] = useState(0);
   const [setup, setSetup] = useState({ name: '', hypothesis: '', goal: '', conversion_definition: '', control: '', treatment: '', control_description: '', treatment_description: '', control_key: '', treatment_key: '', mode: 'fixed' });
@@ -21,6 +24,7 @@ export default function CreateExperimentPage() {
     setBusy(true);
     try {
       const experiment = await createExperiment({ name: setup.name, description: setup.hypothesis, hypothesis: setup.hypothesis, goal: setup.goal, mode: setup.mode, demo_template: 'generic', conversion_definition: setup.conversion_definition,
+        ...(setup.mode === 'adaptive' ? { ...optimizer, min_exposures: Number(optimizer.min_exposures), min_weight: Number(optimizer.min_weight) } : {}),
         variants: [{ name: setup.control, description: setup.control_description, implementation_key: setup.control_key }, { name: setup.treatment, description: setup.treatment_description, implementation_key: setup.treatment_key }] });
       navigate(`/experiments/${experiment.id}?tab=connect`);
     } catch (err) { setError(err.message); } finally { setBusy(false); }
@@ -52,8 +56,18 @@ export default function CreateExperimentPage() {
       </>}
       {step === 2 && <>
         <h2>Ready to build the experiment</h2><dl className="review-list"><dt>Question</dt><dd>{setup.hypothesis}</dd><dt>Goal</dt><dd>{setup.goal}</dd><dt>Conversion definition</dt><dd>{setup.conversion_definition}</dd><dt>Experiences</dt><dd>{setup.control} vs. {setup.treatment} · 50/50 allocation</dd></dl>
-        <div className="setup-notice"><strong>Fixed A/B test</strong><p>Allocation stays unchanged while the experiment runs. This is the default for a clear comparison.</p></div>
-        <details className="advanced-options"><summary>Advanced: adaptive traffic allocation</summary><label className="check-label"><input type="checkbox" checked={setup.mode === 'adaptive'} onChange={e => change('mode',e.target.checked ? 'adaptive' : 'fixed')} />Enable adaptive mode</label><p>Enables manual Thompson Sampling updates using live outcomes. Updates can reassign returning visitors. Results are descriptive, not a fixed-allocation significance test. This choice is locked when you create the experiment.</p></details>
+        <div className="setup-notice">
+          <label className="field-label">Traffic allocation
+            <select className="form-input" value={setup.mode} onChange={e => change('mode',e.target.value)}>
+              <option value="fixed">Fixed A/B test</option><option value="adaptive">Adaptive · Thompson sampling</option>
+            </select>
+          </label>
+          {setup.mode === 'fixed' ? <p>Keep the split unchanged for a fixed comparison.</p> : <>
+            <p>Shift new visitors toward better-performing variants. Returning visitors keep their version.</p>
+            <OptimizerFields guest={guest} settings={optimizer} change={(key, value) => setOptimizer(current => ({ ...current, [key]: value }))} />
+            <p>{guest ? 'Demo updates are manual and use simulated events.' : 'Only live outcomes count. Change the schedule later in Review results.'} The minimums lock at creation. Results are descriptive.</p>
+          </>}
+        </div>
         <DesignReview setup={setup} />
         <p className="text-muted">Creating saves a draft. Use the integration sandbox before starting live traffic.</p>
       </>}

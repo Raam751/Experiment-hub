@@ -33,7 +33,7 @@ async function chooseLayout(visitorId, session) {
 }
 ```
 
-Call `chooseLayout` with your experiment ID and existing product keys. The assignment contains `experimentId`, `visitorId`, `variantId`, `key` and `isControl`. Store the original assignment with the visit or order on the server. Keep this snapshot for delayed outcomes, even if a visitor signs in later or weights change. Each call to `assign` consults the current runtime configuration.
+Call `chooseLayout` with your experiment ID and existing product keys. The assignment contains `experimentId`, `visitorId`, `variantId`, `key` and `isControl`. Store the original assignment with the visit or order on the server. Keep this snapshot for delayed outcomes, even if a visitor signs in later or weights change. Adaptive experiments persist the first assignment for each stable visitor ID. Later allocation changes apply to new IDs.
 
 ```js
 // In the display acknowledgement handler, after the assigned experience is visible:
@@ -88,7 +88,7 @@ After the product confirms a successful outcome on the server, call:
 await bridge.convert(req.session, req.session.visitorId, 12).catch(reportTrackingError);
 ```
 
-This returns `null` for a visitor without an acknowledged exposure. Persist the session after assignment and exposure and sequence these before calling convert. The bridge holds one current assignment per visitor session and experiment. For parallel orders, reassignment during adaptive tests, or asynchronous webhooks, save the exact exposed assignment per order using the server API instead. For client-only outcomes, validate the product event in your own route before calling convert. The bridge does not verify business actions or automate identity across devices.
+This returns `null` for a visitor without an acknowledged exposure. Persist the session after assignment and exposure and sequence these before calling convert. The bridge holds one current assignment per visitor session and experiment. For parallel orders, identity changes or asynchronous webhooks, save the exact exposed assignment per order using the server API instead. For client-only outcomes, validate the product event in your own route before calling convert. The bridge does not verify business actions or automate identity across devices.
 
 ## Errors and delivery
 

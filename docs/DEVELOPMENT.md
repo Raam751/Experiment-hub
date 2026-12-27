@@ -128,7 +128,7 @@ node tests/assistant.cjs
 node tests/workspaces.cjs
 ```
 
-The [workspace suite](../tests/workspaces.cjs) runs on the same disposable database. It creates two permanent accounts and two temporary demos, checks cross-workspace access and event batch rollback, tracks an SDK conversion, rotates and revokes a key, runs Python optimization, and verifies guest cleanup.
+The [workspace suite](../tests/workspaces.cjs) runs on the same disposable database. It checks tenant isolation, SDK events, key rotation, Python optimization and guest cleanup. Its [adaptive test](../tests/adaptive.cjs) forces the next check due, runs two scheduler polls concurrently and verifies thresholds, returning visitors, delayed conversions and cancellation on pause. To test the upgrade on the disposable local database, run `psql -X "$SESSION_TEST_DATABASE_URL" -f tests/optimizer_upgrade.sql`. It creates an isolated schema in a transaction and rolls back at the end.
 
 ## SDK packaging
 
