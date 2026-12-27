@@ -3,7 +3,9 @@ const variantRepository = require('../repositories/variant.repository');
 const { canTransition, getAllowedTransitions } = require('../utils/stateMachine');
 const cacheService = require('./cache.service');
 
-async function create(name, description, createdBy, options = {}) {
+const { policy, checkFloor, invalid } = require('../utils/optimizerPolicy');
+
+async function create(name, description, createdBy, options = {}, guest = false) {
     if (typeof name !== 'string' || !name.trim() || name.length > 255) {
         const error = new Error('Experiment name is required');
         error.status = 400;
@@ -29,7 +31,8 @@ async function create(name, description, createdBy, options = {}) {
     }
     // Guided setup always starts with a balanced allocation and one control.
     const initial = variants.map((v, i) => ({ name: v.name.trim(), description: (v.description || '').trim(), implementation_key: v.implementation_key || '', weight: 50, is_control: i === 0 }));
-    return await experimentRepository.create(name.trim(), description, createdBy, { hypothesis: hypothesis.trim(), goal: goal.trim(), mode, demo_template, conversion_definition: conversion_definition.trim(), variants: initial });
+    const optimizer = mode === 'adaptive' ? policy(options, guest) : {};
+    return await experimentRepository.create(name.trim(), description, createdBy, { hypothesis: hypothesis.trim(), goal: goal.trim(), mode, demo_template, conversion_definition: conversion_definition.trim(), variants: initial, ...optimizer });
 }
 
 async function findAll(filters) {
@@ -84,6 +87,11 @@ async function updateStatus(id, newStatus) {
 
         if (variants.filter(v => v.is_control).length !== 1) {
             const error = new Error('Choose exactly one control variant before starting'); error.status=400; throw error;
+        }
+        if (experiment.mode === 'adaptive') {
+            checkFloor(variants.length, experiment.min_weight);
+            if (variants.some(v => v.weight < experiment.min_weight))
+                throw invalid(`Start each variant with at least ${experiment.min_weight}% of traffic`);
         }
         const weightSum = await variantRepository.getSumOfWeights(id);
         if (weightSum !== 100) {

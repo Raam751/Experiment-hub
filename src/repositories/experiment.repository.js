@@ -1,13 +1,16 @@
 const db = require('../configs/db');
 
-async function create(name, description, createdBy, { hypothesis, goal, mode, demo_template = 'generic', conversion_definition = '', variants }) {
+async function create(name, description, createdBy, { hypothesis, goal, mode, demo_template = 'generic', conversion_definition = '', variants,
+    min_exposures = 100, min_weight = 5, optimizer_interval_minutes = 0 }) {
     const client = await db.pool.connect();
     try {
         await client.query('BEGIN');
         const result = await client.query(
-            `INSERT INTO experiments (workspace_id, name, description, created_by, hypothesis, goal, mode, demo_template, conversion_definition)
-             SELECT workspace_id,$1,$2,$3,$4,$5,$6,$7,$8 FROM users WHERE id=$3::integer RETURNING *`,
-            [name, description, createdBy, hypothesis, goal, mode, demo_template, conversion_definition]);
+            `INSERT INTO experiments (workspace_id, name, description, created_by, hypothesis, goal, mode, demo_template, conversion_definition,
+                min_exposures, min_weight, optimizer_interval_minutes)
+             SELECT workspace_id,$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11 FROM users WHERE id=$3::integer RETURNING *`,
+            [name, description, createdBy, hypothesis, goal, mode, demo_template, conversion_definition,
+                min_exposures, min_weight, optimizer_interval_minutes]);
         for (const variant of variants) {
             await client.query(`INSERT INTO variants (experiment_id,name,weight,is_control,description,implementation_key)
                 VALUES ($1,$2,$3,$4,$5,$6)`, [result.rows[0].id, variant.name, variant.weight, variant.is_control, variant.description || '', variant.implementation_key || '']);
@@ -63,10 +66,14 @@ async function updateMetadata(id, { name, description }) {
 
 async function updateStatus(id, status) {
     const result = await db.query(
-        `UPDATE experiments
-         SET status = $1, updated_at = NOW()
-         WHERE id = $2
-         RETURNING *`,
+        `WITH changed AS (
+             UPDATE experiments SET status = $1::varchar, updated_at = NOW(),
+                next_optimization_at = CASE WHEN $1::varchar = 'running' AND mode = 'adaptive' AND optimizer_interval_minutes > 0
+                    THEN NOW() + make_interval(mins => optimizer_interval_minutes) END
+             WHERE id = $2 RETURNING *
+         ), cancelled AS (
+             DELETE FROM optimizer_runs WHERE experiment_id IN (SELECT id FROM changed)
+         ) SELECT * FROM changed`,
         [status, id]
     );
     return result.rows[0];

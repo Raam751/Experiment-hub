@@ -2,6 +2,8 @@ const crypto = require('crypto');
 const experimentService = require('./experiment.service');
 const variantRepository = require('../repositories/variant.repository');
 const cacheService = require('./cache.service');
+const db = require('../configs/db');
+const { pin } = require('../repositories/assignment.repository');
 
 /**
  * Deterministic user-to-variant assignment using consistent hashing.
@@ -18,8 +20,7 @@ const cacheService = require('./cache.service');
  *   Buckets 80-99 → variant C (weight 20)
  * 
  * This is deterministic: same user + same experiment + unchanged weights = same variant.
- * Optimizing weights can reassign returning users; assignments are not sticky.
- * No database writes needed for assignment.
+ * Fixed tests only need the bucket. Adaptive tests persist the first choice.
  */
 function hashToBucket(experimentId, userId) {
     const hash = crypto
@@ -44,11 +45,30 @@ function assignBucketToVariant(bucket, variants) {
     return variants[variants.length - 1];
 }
 
-/**
- * Assign a user to a variant for a given experiment.
- * Uses cache-aside pattern: check cache first, fall back to DB on miss.
- */
-async function assignUser(experimentId, userId) {
+async function adaptiveVariant(id, userId, bucket, preview) {
+    const client = await db.pool.connect();
+    try {
+        await client.query('BEGIN');
+        // Serialize first visits against optimizer commits and pause/end.
+        // Read live weights here even on a Redis hit.
+        const active = await client.query("SELECT id FROM experiments WHERE id=$1 AND status='running' FOR SHARE", [id]);
+        if (!active.rowCount) throw Object.assign(new Error('Experiment is not running'), { status: 400 });
+        const { rows } = await client.query('SELECT * FROM variants WHERE experiment_id=$1 ORDER BY created_at,id', [id]);
+        const candidate = assignBucketToVariant(bucket, rows);
+        const assigned = await pin(client, id, 'live', userId, candidate.id, preview);
+        const variant = rows.find(v => v.id === assigned);
+        if (!variant) throw new Error('Assigned variant is missing');
+        await client.query('COMMIT');
+        return variant;
+    } catch (error) {
+        await client.query('ROLLBACK');
+        throw error;
+    } finally { client.release(); }
+}
+
+async function assignUser(experimentId, userId, { preview = false } = {}) {
+    if (typeof userId !== 'string' || !userId.trim() || userId.length > 255)
+        throw Object.assign(new Error('Use a stable visitor ID of up to 255 characters'), { status: 400 });
     // 1. Check cache for experiment config
     let config = await cacheService.getExperimentConfig(experimentId);
 
@@ -77,7 +97,9 @@ async function assignUser(experimentId, userId) {
 
     // 4. Deterministic assignment
     const bucket = hashToBucket(experimentId, userId);
-    const assignedVariant = assignBucketToVariant(bucket, config.variants);
+    const assignedVariant = config.experiment.mode === 'adaptive'
+        ? await adaptiveVariant(experimentId, userId, bucket, preview)
+        : assignBucketToVariant(bucket, config.variants);
 
     return {
         experimentId: config.experiment.id,

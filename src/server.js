@@ -41,6 +41,7 @@ const purgeGuests = () => guests.cleanup().catch(() => logger.warn('Guest cleanu
 purgeGuests();
 const cleanupTimer = setInterval(purgeGuests, 60000);
 cleanupTimer.unref();
+const stopOptimizer = require('./services/optimizerScheduler').start();
 
 const server = handler.listen(PORT, () => {
     logger.info(`Server running on port ${PORT}`);
@@ -48,6 +49,7 @@ const server = handler.listen(PORT, () => {
 
 function gracefulShutdown(signal) {
     clearInterval(cleanupTimer);
+    stopOptimizer();
     logger.info(`${signal} received. Shutting down gracefully...`);
     server.close(async () => {
         logger.info('HTTP server closed');

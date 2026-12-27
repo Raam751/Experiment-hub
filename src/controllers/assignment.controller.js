@@ -8,7 +8,7 @@ async function previewAssignment(req, res) {
         return res.status(400).json({ error: 'user_id query parameter is required' });
     }
 
-    const assignment = await assignmentService.assignUser(experimentId, user_id);
+    const assignment = await assignmentService.assignUser(experimentId, user_id, { preview: true });
     res.json(assignment);
 }
 

@@ -1,78 +1,53 @@
 const metricsService = require('./metrics.service');
 const experimentService = require('./experiment.service');
+const runs = require('../repositories/optimizer.repository');
+const { invalid, checkFloor } = require('../utils/optimizerPolicy');
+const logger = require('../configs/logger');
 
-// Node 18 natively supports global fetch()
+// pg can return counts as decimal strings. Reject coercions such as null or true.
+function validCount(value) {
+    if (typeof value === 'string' && /^\d+$/.test(value)) value = Number(value);
+    return Number.isSafeInteger(value) && value >= 0;
+}
 
-async function triggerOptimization(experimentId, source = 'live') {
+async function triggerOptimization(experimentId, source = 'live', scheduled = false) {
     const experiment = await experimentService.findById(experimentId);
-    if (experiment.mode !== 'adaptive' || experiment.status !== 'running') {
-        const error = new Error('Optimization is only available for running adaptive experiments. Fixed A/B allocations never change.');
-        error.status = 400; throw error;
-    }
-    // 1. Get the absolute latest, freshly computed metrics
+    if (experiment.mode !== 'adaptive' || experiment.status !== 'running')
+        throw invalid('Only running adaptive experiments can be optimized');
     const metrics = await metricsService.computeAndGetMetrics(experimentId, source);
-    
-    if (metrics.length === 0 || metrics.every(m => Number(m.exposures) === 0)) {
-        const error = new Error(source === 'demo' ? 'Use the sandbox to simulate visits first.' : 'No live event data found. Connect your site and collect live traffic before optimizing. Demo traffic is excluded.');
-        error.status = 400;
-        throw error;
+    if (metrics.length < 2) throw invalid('At least two variants are required');
+    const variants = metrics.map(m => {
+        if (!validCount(m.exposures) || !validCount(m.conversions) || Number(m.conversions) > Number(m.exposures))
+            throw invalid('Invalid conversion data for optimization');
+        return { variant_id: m.variant_id, exposures: Number(m.exposures), conversions: Number(m.conversions) };
+    });
+    const { min_exposures, min_weight } = experiment;
+    checkFloor(variants.length, min_weight);
+    const ready = variants.every(v => v.exposures >= min_exposures);
+    if (!ready && !scheduled)
+        throw invalid(`Each variant needs at least ${min_exposures} unique ${source} exposures before optimization`);
+    const total = variants.reduce((sum, v) => sum + v.exposures + v.conversions, 0);
+    const { runId, skipped } = await runs.claim(experimentId, source, scheduled, total, ready);
+    if (skipped) {
+        if (scheduled) return { skipped };
+        throw invalid('Collect new exposures or conversions before optimizing again', 409);
     }
-
-    if (metrics.length < 2) {
-        const error = new Error('Need event data for at least 2 variants to optimize. Make sure all variants have received traffic.');
-        error.status = 400;
-        throw error;
-    }
-
-    if (metrics.some(m => !Number.isSafeInteger(Number(m.exposures)) ||
-        !Number.isSafeInteger(Number(m.conversions)) || Number(m.exposures) < 0 ||
-        Number(m.conversions) < 0 || Number(m.conversions) > Number(m.exposures))) {
-        const error = new Error('Invalid conversion data: conversions must be between zero and exposures. Check duplicate or unmatched events before optimizing.');
-        error.status = 400;
-        throw error;
-    }
-
-    // 2. Format the payload for the Python service
-    const payload = {
-        experiment_id: parseInt(experimentId),
-        variants: metrics.map(m => ({
-            variant_id: m.variant_id,
-            exposures: parseInt(m.exposures),
-            conversions: parseInt(m.conversions)
-        }))
-    };
-
-    // 3. Make HTTP call to the Python microservice
+    const payload = { experiment_id: Number(experimentId), run_id: runId, min_exposures, min_weight, variants };
     const banditUrl = process.env.BANDIT_SERVICE_URL || 'http://localhost:8000';
-    const banditApiKey = process.env.BANDIT_API_KEY || 'internal-service-key';
-
     try {
-        const response = await fetch(`${banditUrl}/optimize`, {
+        const response = await fetch(banditUrl + '/optimize', {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-API-Key': banditApiKey
-            },
+            headers: { 'Content-Type': 'application/json', 'X-API-Key': process.env.BANDIT_API_KEY || 'internal-service-key' },
             body: JSON.stringify(payload),
             signal: AbortSignal.timeout(80000)
         });
-
-        if (!response.ok) {
-            const errorText = await response.text();
-            throw new Error(`Python service responded with ${response.status}: ${errorText}`);
-        }
-
-        const data = await response.json();
-        return data; // returns the updated weights payload from Python
+        if (!response.ok) throw new Error('Optimizer returned HTTP ' + response.status);
+        return await response.json();
     } catch (err) {
-        const logger = require('../configs/logger');
-        logger.error({ err, banditUrl: `${banditUrl}/optimize` }, 'Failed to trigger optimization');
-        const error = new Error("Optimizer unavailable. Please retry after the service wakes up.");
-        error.status = 502; // Bad Gateway
-        throw error;
+        await runs.fail(experimentId, runId);
+        logger.warn({ experimentId, message: err.message }, 'Optimizer request failed');
+        throw invalid('Optimizer unavailable. Refresh the experiment and try again.', 502);
     }
 }
 
-module.exports = {
-    triggerOptimization
-};
+module.exports = { triggerOptimization };

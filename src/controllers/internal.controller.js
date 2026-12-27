@@ -8,7 +8,7 @@ async function updateWeights(req, res) {
         return res.status(400).json({ error: 'weights object is required' });
     }
 
-    const result = await internalService.updateVariantWeights(experimentId, weights);
+    const result = await internalService.updateVariantWeights(experimentId, weights, req.body.run_id);
     res.json(result);
 }
 

@@ -97,6 +97,7 @@ async function run() {
     assert.equal((await guest('/experiments/stats')).total_events,593);
     const optimized=await guest(path+'/optimize','POST',{});
     assert.equal(optimized.data.updated_weights.reduce((sum,w)=>sum+w.new_weight,0),100);
+    await require('./adaptive.cjs')({ owner:b, outsider:a, guest, guestPath:path, baseUrl:base });
     const {user}=await guest('/auth/me');
     await db.query("UPDATE workspaces SET expires_at=NOW()-interval '1 second' WHERE id=$1",[user.workspace_id]);
     await guest('/auth/me','GET',undefined,401);

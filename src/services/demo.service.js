@@ -1,4 +1,5 @@
 const db = require('../configs/db');
+const { pin } = require('../repositories/assignment.repository');
 const { hashToBucket, assignBucketToVariant } = require('./assignment.service');
 function invalid(message) { const error = new Error(message); error.status = 400; return error; }
 
@@ -15,7 +16,9 @@ async function interact(experimentId, userId, type, expectedVariant) {
         const existing = await client.query("SELECT variant_id FROM events WHERE experiment_id=$1 AND user_id=$2 AND type='exposure' AND source='demo' ORDER BY id LIMIT 1", [experimentId,userId]);
         if (type === 'conversion' && !existing.rows.length) throw invalid('Render the demo experience and record exposure before completing its goal');
         const bucket = hashToBucket(experimentId, userId);
-        const variant = existing.rows.length ? vars.rows.find(v => v.id === existing.rows[0].variant_id) : assignBucketToVariant(bucket,vars.rows);
+        let variantId = existing.rows[0]?.variant_id ?? assignBucketToVariant(bucket, vars.rows).id;
+        if (experiment.mode === 'adaptive') variantId = await pin(client, experimentId, 'demo', userId, variantId);
+        const variant = vars.rows.find(v => v.id === variantId);
         if (!variant) throw invalid('This demo visitor used a deleted variant; start a new visitor');
         if (expectedVariant !== undefined && expectedVariant !== variant.id) throw invalid('Allocation changed before exposure; enter as a new visitor');
         if (type !== 'assignment') await client.query(`INSERT INTO events (experiment_id,variant_id,user_id,type,source)

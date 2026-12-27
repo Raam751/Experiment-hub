@@ -9,7 +9,7 @@ const experimentService = require('./experiment.service');
  * 
  * weightsDict: { "variantId1": newWeight1, "variantId2": newWeight2 }
  */
-async function updateVariantWeights(experimentId, weightsDict) {
+async function updateVariantWeights(experimentId, weightsDict, runId) {
     // 1. Verify experiment exists and is running
     const experiment = await experimentService.findById(experimentId);
     if (experiment.status !== 'running' || experiment.mode !== 'adaptive') {
@@ -33,34 +33,35 @@ async function updateVariantWeights(experimentId, weightsDict) {
         throw error;
     }
 
+    if (typeof runId !== 'string' || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(runId)) {
+        throw Object.assign(new Error('An active optimization run is required'), { status: 400 });
+    }
     // 3. Update all weights inside a Postgres transaction
     const client = await db.pool.connect();
     try {
         await client.query('BEGIN');
-        const locked = await client.query('SELECT status, mode FROM experiments WHERE id = $1 FOR UPDATE', [experimentId]);
+        const locked = await client.query('SELECT status, mode, min_weight FROM experiments WHERE id = $1 FOR UPDATE', [experimentId]);
         if (locked.rows[0]?.status !== 'running' || locked.rows[0]?.mode !== 'adaptive') throw new Error('Experiment is no longer running');
+        const run = await client.query(`DELETE FROM optimizer_runs WHERE experiment_id=$1 AND run_id=$2
+            AND expires_at > NOW() RETURNING event_count`, [experimentId, runId]);
+        if (!run.rowCount) throw new Error('Optimization expired, cancelled or already applied');
         const variants = await client.query('SELECT id FROM variants WHERE experiment_id = $1 FOR UPDATE', [experimentId]);
         if (variants.rows.length !== Object.keys(weightsDict).length ||
             variants.rows.some(v => !Object.hasOwn(weightsDict, String(v.id)))) {
             throw new Error('Provide weights for every variant in the experiment');
         }
         
+        if (Object.values(weightsDict).some(w => w < locked.rows[0].min_weight))
+            throw new Error('Allocation violates the minimum traffic share');
         for (const [variantId, weight] of Object.entries(weightsDict)) {
-            // Check that variant actually belongs to this experiment
-            const check = await client.query(
-                'SELECT id FROM variants WHERE id = $1 AND experiment_id = $2', 
-                [variantId, experimentId]
-            );
-            if (check.rowCount === 0) {
-                throw new Error(`Variant ${variantId} does not belong to experiment ${experimentId}`);
-            }
-
             await client.query(
                 'UPDATE variants SET weight = $1, updated_at = NOW() WHERE id = $2',
                 [weight, variantId]
             );
         }
         
+        await client.query(`UPDATE experiments SET last_optimized_at=NOW(), last_optimizer_events=$2,
+            optimizer_state='updated' WHERE id=$1`, [experimentId, run.rows[0].event_count]);
         await client.query('COMMIT');
     } catch (e) {
         await client.query('ROLLBACK');

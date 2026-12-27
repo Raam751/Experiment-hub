@@ -43,3 +43,22 @@ test.each([{conversion_definition:42},{variants:[{name:'A',implementation_key:'b
  await expect(service.create('Test','Question',1,options)).rejects.toMatchObject({status:400});
  expect(repo.create).not.toHaveBeenCalled();
 });
+
+test('adaptive settings default to hourly in permanent workspaces and manual in demos', async () => {
+ await service.create('Test','Question',1,{mode:'adaptive'});
+ expect(repo.create.mock.calls[0][3]).toMatchObject({min_weight:5,min_exposures:100,optimizer_interval_minutes:60});
+ await service.create('Test','Question',1,{mode:'adaptive'},true);
+ expect(repo.create.mock.calls[1][3].optimizer_interval_minutes).toBe(0);
+ await expect(service.create('Test','Question',1,{mode:'adaptive',optimizer_interval_minutes:15},true)).rejects.toThrow('manual');
+});
+test.each([{min_weight:0},{min_weight:1.2},{min_weight:50},{min_exposures:19},{min_exposures:'30'},{optimizer_interval_minutes:1}])(
+ 'invalid optimizer policy is rejected %j', async options => {
+ await expect(service.create('Test','Question',1,{ mode:'adaptive', ...options })).rejects.toMatchObject({status:400});
+ expect(repo.create).not.toHaveBeenCalled();
+});
+test('adaptive drafts cannot launch with starved variants',async()=>{
+ repo.findById.mockResolvedValue({status:'draft',mode:'adaptive',min_weight:10});
+ variants.findByExperimentId.mockResolvedValue([{is_control:true,weight:95},{is_control:false,weight:5}]);
+ await expect(service.updateStatus(1,'running')).rejects.toThrow('at least 10%');
+ expect(repo.updateStatus).not.toHaveBeenCalled();
+});

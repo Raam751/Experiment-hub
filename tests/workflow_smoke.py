@@ -92,7 +92,7 @@ req(f'/experiments/{adaptive}/simulate','POST',{'userCount':20})
 req(f'/experiments/{adaptive}/optimize','POST',{},400) # demo data cannot drive live allocation
 live=[]
 for v in av:
-    for i in range(30):
+    for i in range(100):
         e={'experiment_id':adaptive,'variant_id':v['id'],'user_id':f'visitor-{i}-{v["id"]}','type':'exposure'}
         live.append(e)
         if i < (3 if v['is_control'] else 12):live.append({**e,'type':'conversion'})

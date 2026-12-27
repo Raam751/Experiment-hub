@@ -8,6 +8,8 @@ const { authorize } = require('../middlewares/role.middleware');
 router.use(authenticate);
 router.param('id', require('../middlewares/workspace').ownedResource);
 
+router.patch('/:id/optimizer-schedule', authorize('admin'), optimizeController.setSchedule);
+
 // POST /experiments/:id/optimize
 router.post('/:id/optimize', authorize('admin'), require('express-rate-limit')({
     windowMs: 60000, max: 6, keyGenerator: req => String(req.user.workspace_id),
