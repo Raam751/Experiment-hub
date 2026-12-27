@@ -1,7 +1,7 @@
 import numpy as np
 from scipy.stats import beta
 
-def calculate_thompson_weights(variants):
+def calculate_thompson_weights(variants, min_weight=5):
     """
     Given a list of variants with their exposures and conversions,
     calculates the new traffic weights using Thompson Sampling (Beta distribution).
@@ -45,8 +45,21 @@ def calculate_thompson_weights(variants):
     # Count how many times each variant "won"
     win_counts = np.bincount(winners, minlength=n_variants)
     
-    # Convert win counts to percentages (0-100)
+    # Only constrain arms below the floor. Redistribute the remaining share
+    # proportionally, repeating if this pushes another arm below the minimum.
+    if type(min_weight) is not int or min_weight < 1 or min_weight * n_variants > 100:
+        raise ValueError("infeasible minimum traffic share")
     win_percentages = (win_counts / n_simulations) * 100
+    reserved = np.zeros(n_variants, dtype=bool)
+    while True:
+        low = (~reserved) & (win_percentages < min_weight)
+        if not low.any():
+            break
+        reserved |= low
+        win_percentages[reserved] = min_weight
+        remaining = 100 - min_weight * reserved.sum()
+        active = win_counts[~reserved]
+        win_percentages[~reserved] = remaining * active / active.sum()
     
     # Round to integers while making sure they sum to exactly 100
     # The Largest Remainder Method is commonly used here to avoid rounding errors (e.g. 33+33+33 = 99)

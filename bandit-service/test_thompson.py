@@ -98,3 +98,37 @@ class TestThompsonSampling:
         weights_b = calculate_thompson_weights(variants)
 
         assert weights_a == weights_b
+
+
+@pytest.mark.parametrize("floor, expected", [(5, [5, 95]), (17, [17, 83]), (49, [49, 51])])
+def test_floor_protects_losing_arm(floor, expected):
+    np.random.seed(123)
+    variants = make_variants([
+        {"variant_id": i, "exposures": 1000, "conversions": i * 1000}
+        for i in range(2)
+    ])
+    assert list(calculate_thompson_weights(variants, floor).values()) == expected
+
+
+def test_multiple_arms_and_infeasible_floor():
+    variants = make_variants([
+        {"variant_id": i, "exposures": 500, "conversions": i * 120}
+        for i in range(4)
+    ])
+    assert list(calculate_thompson_weights(variants, 25).values()) == [25] * 4
+    with pytest.raises(ValueError):
+        calculate_thompson_weights(variants, 26)
+    for floor in [1, 5, 10, 24]:
+        weights = calculate_thompson_weights(variants, floor)
+        assert min(weights.values()) >= floor
+        assert sum(weights.values()) == 100
+
+
+def test_floor_leaves_feasible_shares_alone(monkeypatch):
+    draws = iter([np.arange(10000), np.full(10000, 7000)])
+    monkeypatch.setattr("thompson.beta.rvs", lambda *a, **kw: next(draws))
+    variants = make_variants([
+        {"variant_id": i, "exposures": 100, "conversions": 5}
+        for i in range(2)
+    ])
+    assert calculate_thompson_weights(variants, 10) == {0: 30, 1: 70}

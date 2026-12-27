@@ -22,10 +22,7 @@ def optimize_experiment(request: OptimizeRequest):
     2. Calculates new weights using Thompson Sampling
     3. Calls the Node service back to apply the new weights
     """
-    if len(request.variants) < 2:
-        raise HTTPException(status_code=400, detail="Need at least 2 variants to optimize")
-    
-    new_weights_dict = calculate_thompson_weights(request.variants)
+    new_weights_dict = calculate_thompson_weights(request.variants, request.min_weight)
     
     # Format the updated weights for the response
     updated_weights = [
@@ -38,7 +35,7 @@ def optimize_experiment(request: OptimizeRequest):
     try:
         response = requests.patch(
             f"{NODE_SERVICE_URL}/internal/experiments/{request.experiment_id}/weights",
-            json={"weights": new_weights_dict},
+            json={"weights": new_weights_dict, "run_id": str(request.run_id)},
             headers={"X-API-Key": API_KEY},
             timeout=10
         )

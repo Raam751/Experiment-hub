@@ -1,5 +1,6 @@
 from pydantic import BaseModel, Field, model_validator
 from typing import List
+from uuid import UUID
 
 class VariantMetrics(BaseModel):
     variant_id: int
@@ -15,12 +16,19 @@ class VariantMetrics(BaseModel):
 class OptimizeRequest(BaseModel):
     experiment_id: int
     variants: List[VariantMetrics]
+    run_id: UUID
+    min_exposures: int = Field(ge=20, le=1_000_000, strict=True)
+    min_weight: int = Field(ge=1, le=49, strict=True)
 
     @model_validator(mode="after")
-    def unique_variants(self):
+    def validate_allocation(self):
         ids = [variant.variant_id for variant in self.variants]
         if len(ids) != len(set(ids)):
             raise ValueError("variant IDs must be unique")
+        if len(ids) < 2 or len(ids) * self.min_weight > 100:
+            raise ValueError("invalid variant count for traffic floor")
+        if any(v.exposures < self.min_exposures for v in self.variants):
+            raise ValueError("every variant must reach the exposure threshold")
         return self
 
 class VariantWeightInfo(BaseModel):
