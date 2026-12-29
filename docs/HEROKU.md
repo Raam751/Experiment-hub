@@ -69,6 +69,8 @@ Set these in server environment variables. Leave credentials blank to disable de
 
 ## Before switching live traffic
 
+For Heroku Postgres Essential, enable `DATABASE_SSL=true` and set `DATABASE_SSL_CA` to the PEM contents of the [AWS RDS trust bundle for the database region](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/UsingWithRDS.SSL.html). Keep certificate verification enabled. Leave the provider-managed database URL intact. See [Heroku's TLS guide](https://devcenter.heroku.com/articles/connecting-heroku-postgres). Use a separate attachment for a rehearsal before promoting a migrated database.
+
 1. Confirm the hosting plan and credit balance. Back up PostgreSQL. For a rehearsal, use a separate database so the scheduler cannot run against production.
 2. Use the [Heroku container stack](https://devcenter.heroku.com/articles/build-docker-images-heroku-yml) with [heroku.yml](../heroku.yml). The `backend` target skips dashboard assets. Release runs migrations and initializes an owner only if there are no users. The web process binds Node to `$PORT` and keeps Uvicorn on loopback.
 3. Configure the externally reachable `DATABASE_URL`, the provider's TLS settings and existing `RUNTIME_API_KEY`. Use a strong `BANDIT_API_KEY` for both local processes. A new empty installation also needs `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD` (16–72 bytes). Preserve any [Gemini settings](AI_PLAN.md#enable-gemini).
