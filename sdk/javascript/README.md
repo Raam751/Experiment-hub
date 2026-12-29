@@ -12,7 +12,7 @@ npm install https://raw.githubusercontent.com/Raam751/Experiment-hub/main/dashbo
 
 For offline installation, download the archive from **Connect** or **API guide** in ExperimentHub. Place it in your project root and run `npm install ./raam751-sdk-0.1.0.tgz`.
 
-Requires an ExperimentHub server. [Run your own workspace](https://github.com/Raam751/Experiment-hub#deploy-on-render) or use an existing one. Node 18+ with fetch, ESM and CommonJS, TypeScript declarations, no runtime dependencies. For a browser bundle, import only `@raam751/sdk/browser`. Keep the runtime key in server environment variables. The server and browser examples below are alternatives for different application architectures.
+Requires an ExperimentHub server. [Run your own workspace](https://github.com/Raam751/Experiment-hub#deployment) or use an existing one. Node 18+ with fetch, ESM and CommonJS, TypeScript declarations, no runtime dependencies. For a browser bundle, import only `@raam751/sdk/browser`. Keep the runtime key in server environment variables. The server and browser examples below are alternatives for different application architectures.
 
 ## Server integration
 

@@ -11,7 +11,7 @@
 
 | Server variable | Value |
 | --- | --- |
-| `EXPERIMENT_API_URL` | `https://experiment-api-lhqi.onrender.com` for the hosted app, or your [self-hosted API](DEPLOYMENT.md) |
+| `EXPERIMENT_API_URL` | `https://experimenthub-raam751-06fd2267ecc4.herokuapp.com` for the hosted app, or your [self-hosted API](DEPLOYMENT.md) |
 | `EXPERIMENT_RUNTIME_KEY` | The workspace key from Connect |
 
 Rotating or revoking a key invalidates the old value for every app using it. Manage keys in **API guide**. Use pseudonymous visitor IDs and keep personal information out of events.

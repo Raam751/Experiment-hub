@@ -9,7 +9,7 @@ services:
     autoDeployTrigger: "off"
     envVars:
       - key: VITE_API_URL
-        value: https://experiment-api-lhqi.onrender.com
+        value: https://experimenthub-raam751-06fd2267ecc4.herokuapp.com
       - key: VITE_DISABLE_REGISTRATION
         value: "true"
     routes:
