@@ -1,4 +1,8 @@
 require('dotenv').config();
+const sentry = require('./configs/sentry');
+const datadog = require('./configs/datadog');
+sentry.start();
+datadog.start();
 const app = require('./app');
 const logger = require('./configs/logger');
 const { pool } = require('./configs/db');
@@ -37,7 +41,10 @@ if (gemini.shared()) {
 }
 
 const guests = require('./services/guest.service');
-const purgeGuests = () => guests.cleanup().catch(() => logger.warn('Guest cleanup will retry'));
+const purgeGuests = () => guests.cleanup().catch(error => {
+    sentry.capture(error);
+    logger.warn('Guest cleanup will retry');
+});
 purgeGuests();
 const cleanupTimer = setInterval(purgeGuests, 60000);
 cleanupTimer.unref();
@@ -53,6 +60,7 @@ function gracefulShutdown(signal) {
     logger.info(`${signal} received. Shutting down gracefully...`);
     server.close(async () => {
         logger.info('HTTP server closed');
+        await Promise.allSettled([datadog.close(), sentry.close()]);
         try {
             await pool.end();
             logger.info('PostgreSQL pool drained');

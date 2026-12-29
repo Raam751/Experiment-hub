@@ -1,0 +1,204 @@
+{
+  "title": "ExperimentHub | API and optimizer",
+  "description": "Single container. HTTP includes the internal optimizer callback. Each mean covers one reporting interval.",
+  "layout_type": "ordered",
+  "template_variables": [
+    {
+      "name": "env",
+      "prefix": "env",
+      "default": "*"
+    }
+  ],
+  "widgets": [
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Memory use (MiB)",
+        "show_legend": true,
+        "requests": [
+          {
+            "response_format": "timeseries",
+            "display_type": "line",
+            "queries": [
+              {
+                "name": "q0",
+                "data_source": "metrics",
+                "query": "max:experimenthub.container.memory_bytes{service:experimenthub,$env}"
+              },
+              {
+                "name": "q1",
+                "data_source": "metrics",
+                "query": "max:experimenthub.node.rss_bytes{service:experimenthub,$env}"
+              }
+            ],
+            "formulas": [
+              {
+                "alias": "Both processes and cache",
+                "formula": "q0 / 1048576"
+              },
+              {
+                "alias": "Node RSS",
+                "formula": "q1 / 1048576"
+              }
+            ]
+          }
+        ],
+        "markers": [
+          {
+            "value": "y = 512",
+            "label": "512 MiB",
+            "display_type": "error dashed"
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "HTTP requests",
+        "show_legend": true,
+        "requests": [
+          {
+            "response_format": "timeseries",
+            "display_type": "bars",
+            "queries": [
+              {
+                "name": "q0",
+                "data_source": "metrics",
+                "query": "sum:experimenthub.http.requests{service:experimenthub,$env}.as_count()"
+              }
+            ],
+            "formulas": [
+              {
+                "alias": "Requests",
+                "formula": "q0"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "HTTP server errors",
+        "show_legend": true,
+        "requests": [
+          {
+            "response_format": "timeseries",
+            "display_type": "bars",
+            "queries": [
+              {
+                "name": "q0",
+                "data_source": "metrics",
+                "query": "sum:experimenthub.http.server_errors{service:experimenthub,$env}.as_count()"
+              }
+            ],
+            "formulas": [
+              {
+                "alias": "5xx responses",
+                "formula": "q0"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Mean HTTP duration (ms)",
+        "show_legend": true,
+        "requests": [
+          {
+            "response_format": "timeseries",
+            "display_type": "line",
+            "queries": [
+              {
+                "name": "q0",
+                "data_source": "metrics",
+                "query": "avg:experimenthub.http.mean_ms{service:experimenthub,$env}"
+              }
+            ],
+            "formulas": [
+              {
+                "alias": "HTTP",
+                "formula": "q0"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Optimizer activity",
+        "show_legend": true,
+        "requests": [
+          {
+            "response_format": "timeseries",
+            "display_type": "line",
+            "queries": [
+              {
+                "name": "q0",
+                "data_source": "metrics",
+                "query": "sum:experimenthub.optimizer.runs{service:experimenthub,$env}.as_count()"
+              },
+              {
+                "name": "q1",
+                "data_source": "metrics",
+                "query": "sum:experimenthub.optimizer.failures{service:experimenthub,$env}.as_count()"
+              },
+              {
+                "name": "q2",
+                "data_source": "metrics",
+                "query": "sum:experimenthub.optimizer.skipped{service:experimenthub,$env}.as_count()"
+              }
+            ],
+            "formulas": [
+              {
+                "alias": "Attempts",
+                "formula": "q0"
+              },
+              {
+                "alias": "Failures",
+                "formula": "q1"
+              },
+              {
+                "alias": "Skipped",
+                "formula": "q2"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Mean optimizer round trip (ms)",
+        "show_legend": true,
+        "requests": [
+          {
+            "response_format": "timeseries",
+            "display_type": "line",
+            "queries": [
+              {
+                "name": "q0",
+                "data_source": "metrics",
+                "query": "avg:experimenthub.optimizer.mean_ms{service:experimenthub,$env}"
+              }
+            ],
+            "formulas": [
+              {
+                "alias": "Optimizer",
+                "formula": "q0"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

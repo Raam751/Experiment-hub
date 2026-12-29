@@ -10,6 +10,8 @@ const app = express();
 if (process.env.TRUST_PROXY) app.set('trust proxy', Number(process.env.TRUST_PROXY));
 
 // Middleware
+app.use(require('./configs/datadog').middleware);
+const sentry = require('./configs/sentry');
 const { origins } = require('./configs/session');
 const corsOptions = {
     origin: function (origin, callback) {
@@ -48,7 +50,8 @@ app.get('/ready', async (req, res) => {
     try {
         await require('./configs/db').query('SELECT 1 FROM workspaces LIMIT 1');
         res.json({ status: 'ready' });
-    } catch {
+    } catch (error) {
+        sentry.capture(error);
         res.status(503).json({ status: 'unavailable', dependency: 'database' });
     }
 });
@@ -71,7 +74,10 @@ const logger = require('./configs/logger');
 app.use((err, req, res, next) => {
     const status = err.status || 500;
     // Body parser errors can include credentials. Never log request bodies.
-    if (status >= 500) logger.error({ path: req.path, method: req.method, code: err.code }, 'Request failed');
+    if (status >= 500) {
+        sentry.capture(err);
+        logger.error({ path: req.path, method: req.method, code: err.code }, 'Request failed');
+    }
     const message = err.type === 'entity.parse.failed' ? 'Invalid JSON' : err.message;
     res.status(status).json({ error: { message: status >= 500 ? 'Internal Server Error' : message } });
 });

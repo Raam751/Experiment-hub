@@ -1,10 +1,26 @@
+from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException, Header, Depends
+from fastapi.responses import JSONResponse
+import monitoring
 import os
 import requests
 from schemas import OptimizeRequest, OptimizeResponse, VariantWeightInfo
 from thompson import calculate_thompson_weights
 
-app = FastAPI(title="Bandit Optimization Service")
+@asynccontextmanager
+async def lifespan(app):
+    monitoring.start()
+    yield
+    monitoring.flush()
+
+
+app = FastAPI(title="Bandit Optimization Service", lifespan=lifespan)
+
+
+@app.exception_handler(Exception)
+async def unexpected_error(request, error):
+    monitoring.capture(error)
+    return JSONResponse(status_code=500, content={"detail": "Optimizer failed"})
 
 # Read config from environment (default to match Node service locally)
 API_KEY = os.environ.get("BANDIT_API_KEY", "internal-service-key")
@@ -42,10 +58,12 @@ def optimize_experiment(request: OptimizeRequest):
         response.raise_for_status()
     except requests.exceptions.HTTPError as e:
         status = e.response.status_code if e.response is not None else 500
-        msg = e.response.text if e.response is not None else str(e)
-        raise HTTPException(status_code=status, detail=f"Failed to push weights to Node service: {msg}")
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        if status >= 500:
+            monitoring.capture(e)
+        raise HTTPException(status_code=status, detail="Weight update rejected") from e
+    except requests.exceptions.RequestException as e:
+        monitoring.capture(e)
+        raise HTTPException(status_code=502, detail="Weight update unavailable") from e
         
     return OptimizeResponse(
         experiment_id=request.experiment_id,

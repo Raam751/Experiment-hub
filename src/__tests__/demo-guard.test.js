@@ -15,8 +15,8 @@ test.each(['production', 'staging', undefined])('demo identity is disabled in %s
     expect(users.findByEmail).not.toHaveBeenCalled();
 });
 
-test('Render overrides a mistaken development setting', () => {
-    process.env = { ...original, NODE_ENV: 'development', RENDER: 'true' };
+test.each(['RENDER', 'DYNO'])('%s overrides a mistaken development setting', variable => {
+    process.env = { ...original, NODE_ENV: 'development', [variable]: 'true' };
     expect(require('../configs/environment').local).toBe(false);
 });
 

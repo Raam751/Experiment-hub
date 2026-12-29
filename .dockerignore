@@ -6,6 +6,7 @@
 !bandit-service/
 !bandit-service/*.py
 !bandit-service/requirements.txt
+bandit-service/test_*.py
 !deploy/
 !deploy/start.sh
 **/.env*

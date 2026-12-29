@@ -78,6 +78,8 @@ docker compose exec api npm run seed
 
 Open [localhost](http://localhost) and sign in with the local-only account `admin@experiment.io` / `Admin123`. [Setup without Docker](docs/DEVELOPMENT.md#without-docker)
 
-## Deploy on Render
+## Deployment
 
-[Deployment guide](docs/DEPLOYMENT.md) · [Blueprint](render.yaml) · [Upgrade an existing installation](docs/DEPLOYMENT.md#upgrading-to-this-workflow)
+[Heroku and monitoring](docs/HEROKU.md) · [512 MiB test](tests/dyno.cjs) · [Datadog dashboard](deploy/datadog-dashboard.json)
+
+[Render guide](docs/DEPLOYMENT.md) · [Render Blueprint](render.yaml) · [Upgrade an existing installation](docs/DEPLOYMENT.md#upgrading-to-this-workflow)

@@ -3,6 +3,7 @@ const experimentService = require('./experiment.service');
 const runs = require('../repositories/optimizer.repository');
 const { invalid, checkFloor } = require('../utils/optimizerPolicy');
 const logger = require('../configs/logger');
+const datadog = require('../configs/datadog');
 
 // pg can return counts as decimal strings. Reject coercions such as null or true.
 function validCount(value) {
@@ -29,11 +30,13 @@ async function triggerOptimization(experimentId, source = 'live', scheduled = fa
     const total = variants.reduce((sum, v) => sum + v.exposures + v.conversions, 0);
     const { runId, skipped } = await runs.claim(experimentId, source, scheduled, total, ready);
     if (skipped) {
+        datadog.optimizer('skipped');
         if (scheduled) return { skipped };
         throw invalid('Collect new exposures or conversions before optimizing again', 409);
     }
     const payload = { experiment_id: Number(experimentId), run_id: runId, min_exposures, min_weight, variants };
     const banditUrl = process.env.BANDIT_SERVICE_URL || 'http://localhost:8000';
+    const start = performance.now();
     try {
         const response = await fetch(banditUrl + '/optimize', {
             method: 'POST',
@@ -42,8 +45,11 @@ async function triggerOptimization(experimentId, source = 'live', scheduled = fa
             signal: AbortSignal.timeout(80000)
         });
         if (!response.ok) throw new Error('Optimizer returned HTTP ' + response.status);
-        return await response.json();
+        const result = await response.json();
+        datadog.optimizer('completed', performance.now() - start);
+        return result;
     } catch (err) {
+        datadog.optimizer('failed', performance.now() - start);
         await runs.fail(experimentId, runId);
         logger.warn({ experimentId, message: err.message }, 'Optimizer request failed');
         throw invalid('Optimizer unavailable. Refresh the experiment and try again.', 502);

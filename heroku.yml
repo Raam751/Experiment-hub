@@ -1,0 +1,11 @@
+build:
+  docker:
+    web:
+      dockerfile: Dockerfile
+      target: backend
+release:
+  image: web
+  command:
+    - node migrations/run.js && node bootstrap-admin.js
+run:
+  web: exec bash start.sh --released
