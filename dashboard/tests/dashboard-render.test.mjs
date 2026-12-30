@@ -2,22 +2,43 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { StaticRouter } from 'react-router-dom/server.js';
+import { StaticRouter } from 'react-router-dom';
 import { createServer } from 'vite';
 
-test('Connect renders an arbitrary three-way experiment and its SDK configuration', async t => {
+async function loadDashboard(t) {
   // Load the actual JSX with the dashboard's existing Vite setup, without opening a port.
   const vite = await createServer({
     configFile: false,
+    envFile: false,
     esbuild: { jsx: 'automatic' },
+    // Resolve React Router 7's named exports the same way as Node's ESM loader.
+    ssr: { resolve: { externalConditions: ['node', 'module-sync'] } },
     server: { middlewareMode: true, ws: false, watch: null },
     optimizeDeps: { noDiscovery: true }
   });
   t.after(() => vite.close());
   globalThis.window = { location: { origin: 'https://example.test' } };
   t.after(() => { delete globalThis.window; });
-  const { default: Connect } = await vite.ssrLoadModule('/src/components/ExperimentIntegration.jsx');
   const { UserContext } = await vite.ssrLoadModule('/src/contexts/userHooks.js');
+  return { vite, UserContext };
+}
+
+test('registration and sign-in links render the intended form with query parameters', async t => {
+  const { vite, UserContext } = await loadDashboard(t);
+  const { default: LoginPage } = await vite.ssrLoadModule('/src/pages/LoginPage.jsx');
+  const render = location => renderToStaticMarkup(h(StaticRouter, { location },
+    h(UserContext.Provider, { value: { user: null } }, h(LoginPage))));
+  const signup = render('/register?from=readme');
+  assert.match(signup, /Create an account/);
+  assert.match(signup, /new-password/);
+  const login = render('/login?from=demo');
+  assert.match(login, /Welcome back/);
+  assert.match(login, /current-password/);
+});
+
+test('Connect renders an arbitrary three-way experiment and its SDK configuration', async t => {
+  const { vite, UserContext } = await loadDashboard(t);
+  const { default: Connect } = await vite.ssrLoadModule('/src/components/ExperimentIntegration.jsx');
   const variants = [
     { id: 52, name: 'Landscape', weight: 50, implementation_key: 'art_landscape', is_control: true },
     { id: 63, name: 'Character', weight: 30, implementation_key: 'art_character' },
