@@ -23,7 +23,7 @@ Use a local Docker engine with Linux cgroup v2, x86-64 image support and Node 22
 ```sh
 docker build --platform linux/amd64 --target backend -t experimenthub:dyno .
 node tests/dyno.cjs experimenthub:dyno
-node tests/dyno.cjs experimenthub:dyno --monitor --soak
+node tests/dyno.cjs experimenthub:dyno --tls --monitor --soak
 ```
 
 The [test](../tests/dyno.cjs) creates a disposable PostgreSQL container, runs the release command, then starts one API and one optimizer as an unprivileged user. Docker enforces a shared 512 MiB cap and zero swap. The load generator, database and [fake telemetry receiver](../tests/local-telemetry.cjs) run outside the cap.
@@ -31,17 +31,27 @@ The [test](../tests/dyno.cjs) creates a disposable PostgreSQL container, runs th
 | Stage | Checks |
 | --- | --- |
 | Base | 12 concurrent SDK clients, 720 visitors, 1,080 events, four demo workspaces and 24 optimizations |
+| `--tls` | Use disposable PostgreSQL 18 with a temporary certificate. Check peer verification, reuse across a 61-second idle period and memory during 1,440 forced reconnects. Then run the selected workload over TLS. |
 | `--monitor` | Inject one failed weight update, verify a successful retry, inspect both SDKs’ Sentry envelopes and Datadog batches, and reject a synthetic secret |
 | `--soak` | Add at least two minutes of adaptive traffic, reaching 3,120 distinct visitors and 4,680 SDK events. Verify repeat assignments across four reallocations. |
 
 The test reads the kernel peak counter, checks for limit hits and out-of-memory events, and verifies graceful shutdown. It exercises two-variant experiments. More concurrent optimizations, larger variant sets or a different runtime can change the peak. Recheck memory and response times on the target host.
 
+### Why test idle connections?
+
+Guest cleanup and the optimizer scheduler poll every minute. A 30-second pool timeout forced two new handshakes per minute even on a quiet site. The [database pool](../src/configs/db.js) now keeps idle connections for 120 seconds and builds the provider certificate store once per process. Every new connection still verifies the database certificate by default.
+
+The [TLS probe](../tests/database-tls.cjs) measures the Node client separately before starting the API and Python optimizer. It fails if the client accepts an untrusted certificate or mismatched hostname, connection reuse breaks, or peak client RSS grows by 128 MiB. The subsequent 512 MiB test measures the complete app container.
+
 ### Local measurements
 
-Docker Desktop on Apple silicon ran the Linux x86-64 app image with a separate PostgreSQL 16 container. The original build at `892d40e` peaked at 203.2 MiB. These are individual runs with zero limit hits and zero out-of-memory kills.
+Docker Desktop on Apple silicon ran the Linux x86-64 app image with a separate PostgreSQL container. These are individual runs with zero limit hits and zero out-of-memory kills. The isolated client peaked at 89.7 MiB during 1,440 verified reconnects. The table reports whole-app peaks.
 
 | Build and workload | Peak memory | Headroom under 512 MiB |
 | --- | ---: | ---: |
+| PostgreSQL 18 over TLS, base workload | 206.5 MiB | 305.5 MiB |
+| PostgreSQL 18 over TLS, extended adaptive workload with monitoring | 359.0 MiB | 153.0 MiB |
+| **Earlier PostgreSQL 16 runs without TLS** | | |
 | Backend with monitoring disabled | 200.9 MiB | 311.1 MiB |
 | Same backend with both integrations, including failure and retry | 242.1 MiB | 269.9 MiB |
 | Extended adaptive workload with monitoring | 244.9 MiB | 267.1 MiB |

@@ -10,6 +10,7 @@ const image = process.argv[2] || 'experimenthub:dyno';
 const combined = process.argv.includes('--dashboard');
 const monitor = process.argv.includes('--monitor');
 const soak = process.argv.includes('--soak');
+const tls = process.argv.includes('--tls');
 const network = 'eh-' + randomUUID().slice(0, 10);
 const sink = network + '-sink';
 const fixture = __dirname + '/local-telemetry.cjs:/tmp/local-telemetry.cjs:ro';
@@ -115,8 +116,17 @@ async function sustainedTraffic({ owner, sdk }) {
 async function main() {
     docker('network', 'create', network);
     try {
-        docker('run', '-d', '--name', db, '--network', network,
-            '-e', 'POSTGRES_PASSWORD=' + password, 'postgres:16-alpine');
+        // Generate a private test certificate inside the disposable DB. Only its
+        // public certificate crosses into the API containers.
+        const postgres = tls ? ['postgres:18-bookworm', 'sh', '-ec', `
+            openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=${db} \
+                -addext subjectAltName=DNS:${db} -keyout /tmp/db.key -out /tmp/db.crt
+            chmod 600 /tmp/db.key
+            chown postgres:postgres /tmp/db.key
+            exec docker-entrypoint.sh postgres -c ssl=on -c ssl_cert_file=/tmp/db.crt -c ssl_key_file=/tmp/db.key
+        `] : ['postgres:16-alpine'];
+        docker('run', '-d', '--name', db, '--network', network, '--network-alias', 'wrong-host',
+            '-e', 'POSTGRES_PASSWORD=' + password, ...postgres);
         for (let n = 0; n < 60; n++) {
             if (docker('exec', db, 'sh', '-c', 'pg_isready -U postgres -h 127.0.0.1 || true').includes('accepting')) break;
             await sleep(250);
@@ -127,6 +137,12 @@ async function main() {
             '-e', 'BOOTSTRAP_ADMIN_EMAIL=' + email, '-e', 'BOOTSTRAP_ADMIN_PASSWORD=' + password,
             '-e', 'RUNTIME_API_KEY=' + randomUUID(), '-e', 'BANDIT_API_KEY=' + randomUUID(),
             '-e', 'DISABLE_DEMO=false'];
+        if (tls) {
+            const ca = docker('exec', db, 'cat', '/tmp/db.crt');
+            options.push('-e', 'DATABASE_SSL=true', '-e', 'DATABASE_SSL_CA=' + ca);
+            console.log(docker('run', '--rm', ...options, '-e', 'LOG_LEVEL=error',
+                '-v', __dirname + '/database-tls.cjs:/app/database-tls.cjs:ro', image, 'node', 'database-tls.cjs'));
+        }
         if (!combined) {
             options.push('--user', '45678:45678', '-e', 'DYNO=web.1');
             docker('run', '--rm', ...options, image, 'sh', '-c', 'node migrations/run.js && node bootstrap-admin.js');
