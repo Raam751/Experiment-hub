@@ -18,17 +18,19 @@ Rotating or revoking a key invalidates the old value for every app using it. Man
 
 ## JavaScript SDK
 
-[Download the SDK](../dashboard/public/raam751-sdk-0.1.0.tgz) · [Server and browser guide](../sdk/javascript/README.md) · [Working task app](../sdk/javascript/examples/tasks/server.mjs)
+[Download the SDK](../dashboard/public/raam751-sdk-0.2.0.tgz) · [Server and browser guide](../sdk/javascript/README.md) · [Working task app](../sdk/javascript/examples/tasks/server.mjs)
 
 Install the SDK from GitHub in your application directory. This archive provides the `@raam751/sdk` import.
 
 ```sh
-npm install https://raw.githubusercontent.com/Raam751/Experiment-hub/main/dashboard/public/raam751-sdk-0.1.0.tgz
+npm install https://raw.githubusercontent.com/Raam751/Experiment-hub/main/dashboard/public/raam751-sdk-0.2.0.tgz
 ```
 
 You can also download the same archive from **API guide** or the **Connect** tab. The server client supports ESM, CommonJS and TypeScript. Use the browser helper with a same-origin server session route to keep runtime credentials private.
 
-The following excerpt assumes your server already has an experiment ID and a stable visitor ID.
+**Anonymous UI test** · Open **Connect → Integration code → Web quick start**. Copy the server route and client example into separate files. Supply the two views and wire your success callback. The [web adapter](../sdk/javascript/README.md#web-quick-start) handles identity, sampling, event order and retries. Use this opt-in browser goal only when a visitor reporting success is acceptable.
+
+**Server-confirmed goal** · The following excerpt assumes your server already has an experiment ID and a stable visitor ID.
 
 ```js
 import { createExperimentHub } from '@raam751/sdk';

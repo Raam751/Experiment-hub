@@ -9,3 +9,9 @@ export function createBrowserClient(options?: BrowserOptions): {
   assign(experimentId: number): Promise<BrowserAssignment>;
   expose(assignment: BrowserAssignment): Promise<Receipt>;
 };
+export interface Experience {
+  readonly key: string;
+  shown(): Promise<boolean>;
+  completed(): Promise<boolean>;
+}
+export function chooseExperience(options?: BrowserOptions): Promise<Experience | null>;

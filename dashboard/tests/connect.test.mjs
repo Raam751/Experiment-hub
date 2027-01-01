@@ -47,3 +47,14 @@ test('tracking sums numeric and string counts across variants, including empty e
     { exposures: '40', conversions: 9 }
   ]), { exposures: 190, conversions: 46 });
 });
+
+test('web quick start uses this test’s mappings and keeps credentials on the server', () => {
+  const { web } = sdkExamples(base, experiment.id, variants.map(mappingKey));
+  const [route, browser] = web.split('// 2. Browser');
+  assert.ok(route.includes(base));
+  assert.match(route, /experimentId: 9/);
+  assert.ok(route.includes('["variant_13","lesson_video"]'));
+  assert.match(route, /process.env.EXPERIMENT_RUNTIME_KEY/);
+  assert.doesNotMatch(browser, /EXPERIMENT_RUNTIME_KEY|secret-value/);
+  assert.match(browser, /await render\(\)[\s\S]+match.shown\(\)[\s\S]+match.completed\(\)/);
+});

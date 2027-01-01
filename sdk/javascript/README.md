@@ -7,12 +7,46 @@ Use the same package to run experiments on interfaces, workflows, content or bac
 The SDK is distributed as a GitHub archive. npm installs it under the name `@raam751/sdk`.
 
 ```sh
-npm install https://raw.githubusercontent.com/Raam751/Experiment-hub/main/dashboard/public/raam751-sdk-0.1.0.tgz
+npm install https://raw.githubusercontent.com/Raam751/Experiment-hub/main/dashboard/public/raam751-sdk-0.2.0.tgz
 ```
 
-For offline installation, download the archive from **Connect** or **API guide** in ExperimentHub. Place it in your project root and run `npm install ./raam751-sdk-0.1.0.tgz`.
+For offline installation, download the archive from **Connect** or **API guide** in ExperimentHub. Place it in your project root and run `npm install ./raam751-sdk-0.2.0.tgz`.
 
 Requires an ExperimentHub server. [Run your own workspace](https://github.com/Raam751/Experiment-hub#deployment) or use an existing one. Node 18+ with fetch, ESM and CommonJS, TypeScript declarations, no runtime dependencies. For a browser bundle, import only `@raam751/sdk/browser`. Keep the runtime key in server environment variables. The server and browser examples below are alternatives for different application architectures.
+
+## Web quick start
+
+For anonymous UI experiments, use a same-origin HTTPS route with standard Request, Response and Web Crypto (e.g. Cloudflare Pages or Node 20+). **Connect → Integration code → Web quick start** fills in your experiment ID and mapping keys.
+
+```js
+// Server only · app/api/experiments/route.js
+import { createWebHandler } from '@raam751/sdk/web';
+
+export const POST = createWebHandler({
+  baseUrl: process.env.EXPERIMENT_API_URL,
+  apiKey: process.env.EXPERIMENT_RUNTIME_KEY,
+  experimentId: 12,
+  keys: ['list', 'grid'],
+  trafficPercent: 10,            // optional, defaults to 100
+  allowClientConversion: true    // off by default, for low-stakes UI goals only
+});
+```
+
+For Cloudflare Pages, export `onRequest = ({ request, env }) => createWebHandler({ ...options, apiKey: env.EXPERIMENT_RUNTIME_KEY })(request)` from `functions/api/experiments.js`. Use an absolute API URL in the server options.
+
+```js
+// In your browser entry point, after consent and eligibility checks
+import { chooseExperience } from '@raam751/sdk/browser';
+
+const match = await chooseExperience(); // defaults to /api/experiments
+await showProducts(match?.key === 'grid' ? 'grid' : 'list'); // resolve when visible
+void match?.shown();
+onProductOpened(() => void match?.completed());
+```
+
+The app supplies the two views and the goal callback. A signed, first-party HttpOnly cookie retains a random ID per experiment for 30 days, including browsers outside the sample. Sampling decides who participates. ExperimentHub assigns those participants according to the test weights. New page loads check that the experiment is running. Clearing cookies or using another device creates a different visitor. Honor your site's privacy choices before calling the helper.
+
+An unrecognized view, outage or pause returns `null`. Show your default without tracking. The helper sends events in order, retries once and resolves to a boolean. Delivery is best effort. A valid browser can still report its own success. For revenue, account changes or any goal requiring verification, use the server integration below and confirm success in your application.
 
 ## Server integration
 

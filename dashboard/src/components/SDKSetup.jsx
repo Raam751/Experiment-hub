@@ -9,6 +9,7 @@ import { installCommand } from '../utils/connect.mjs';
 import { sdkExamples, sdkFile } from '../utils/sdk.mjs';
 
 const options = [
+  ['web', 'Web quick start', 'Use these two files for an anonymous browser goal. For payments and other trusted outcomes, use the server integration.'],
   ['server', 'Node.js', 'Use choose before rendering. Save its result on your server. Call shown after display and completed after success, each with that same result.'],
   ['route', 'Session route', 'For browser rendering, mount this route on your server first. Use your existing session middleware and a stable visitor ID.'],
   ['browser', 'Browser', 'Use with the session route. Connect each key to a UI function in your app. Confirm the conversion on the server.']
@@ -27,7 +28,7 @@ export default function SDKSetup({ experimentId, keys, compact = false }) {
     {compact ? <>
       <div className="sdk-actions">
         <div className="sdk-title"><span aria-hidden="true">&lt;/&gt;</span>
-          <div><h3>Developer integration</h3><small>JavaScript SDK · v0.1.0</small></div>
+          <div><h3>Developer integration</h3><small>JavaScript SDK · v0.2.0</small></div>
         </div>
         <WorkspaceKey compact />
         <CopyButton key={tab} text={examples[tab]} label={tab === 'server' ? 'Copy integration code' : 'Copy ' + options.find(o => o[0] === tab)[1] + ' code'} />
@@ -35,12 +36,12 @@ export default function SDKSetup({ experimentId, keys, compact = false }) {
       <details>
         <summary>Installation</summary>
         {guest && <p>These demo IDs are temporary. Create a workspace for live tracking and a server key.</p>}
-        <p>Node.js 18+ · Run in your application directory.</p>
+        <p>Run in your application directory.</p>
         {installation}
       </details>
     </> : <>
       <div className="card-header">
-        <div><div className="eyebrow">JAVASCRIPT SDK · v0.1.0</div><h3>Connect your application</h3></div>
+        <div><div className="eyebrow">JAVASCRIPT SDK · v0.2.0</div><h3>Connect your application</h3></div>
         <a href={'/' + sdkFile} download={sdkFile} className="btn btn-primary">Download SDK ↓</a>
       </div>
       {installation}
@@ -53,7 +54,7 @@ export default function SDKSetup({ experimentId, keys, compact = false }) {
       </div>
       <p>{options.find(([id]) => id === tab)[2]}</p>
       <div className="sdk-code"><CopyButton key={tab} text={examples[tab]} /><pre><code>{examples[tab]}</code></pre></div>
-      <p>Node.js 18+. Set <code>EXPERIMENT_API_URL</code> to the API your server can reach. Keep <code>EXPERIMENT_RUNTIME_KEY</code> on the server. Handle tracking failures independently of the user’s action.</p>
+      <p>{tab === 'web' ? 'HTTPS and Web Crypto required.' : 'Node.js 18+.'} Set <code>EXPERIMENT_API_URL</code> to the API your server can reach. Keep <code>EXPERIMENT_RUNTIME_KEY</code> on the server. Handle tracking failures independently of the user’s action.</p>
     </details>
     {compact && <details>
       <summary>How tracking works</summary>

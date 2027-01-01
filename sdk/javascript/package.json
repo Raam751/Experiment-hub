@@ -1,6 +1,6 @@
 {
   "name": "@raam751/sdk",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Runtime assignment and conversion tracking for ExperimentHub",
   "repository": {
     "type": "git",
@@ -20,9 +20,10 @@
       "import": { "types": "./index.d.ts", "default": "./index.mjs" },
       "require": { "types": "./index.d.cts", "default": "./index.cjs" }
     },
+    "./web": { "types": "./web.d.ts", "default": "./web.mjs" },
     "./browser": { "types": "./browser.d.ts", "default": "./browser.mjs" }
   },
-  "files": ["index.cjs", "index.mjs", "index.d.ts", "index.d.cts", "browser.mjs", "browser.d.ts", "examples/tasks"],
+  "files": ["runtime.cjs", "web.mjs", "web.d.ts", "index.cjs", "index.mjs", "index.d.ts", "index.d.cts", "browser.mjs", "browser.d.ts", "examples/tasks"],
   "scripts": {
     "test": "node --test test/*.test.mjs",
     "bundle": "npm pack --ignore-scripts --pack-destination ../../dashboard/public"

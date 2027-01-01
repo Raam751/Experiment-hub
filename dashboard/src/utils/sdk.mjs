@@ -1,4 +1,4 @@
-export const sdkFile = 'raam751-sdk-0.1.0.tgz';
+export const sdkFile = 'raam751-sdk-0.2.0.tgz';
 export function sdkExamples(baseUrl, experimentId, keys) {
   const options = `const hub = createExperimentHub({
   baseUrl: process.env.EXPERIMENT_API_URL || ${JSON.stringify(baseUrl)},
@@ -7,6 +7,28 @@ export function sdkExamples(baseUrl, experimentId, keys) {
 const experimentId = ${Number(experimentId)};
 const keys = ${JSON.stringify(keys, null, 2)};`;
   return {
+    web: `// 1. Server · POST /api/experiments (Next.js route.js)
+import { createWebHandler } from '@raam751/sdk/web';
+
+export const POST = createWebHandler({
+  baseUrl: process.env.EXPERIMENT_API_URL || ${JSON.stringify(baseUrl)},
+  apiKey: process.env.EXPERIMENT_RUNTIME_KEY,
+  experimentId: ${Number(experimentId)},
+  keys: ${JSON.stringify(keys)},
+  allowClientConversion: true // UI goals only
+});
+
+// 2. Browser · pass your own render functions and goal callback
+import { chooseExperience } from '@raam751/sdk/browser';
+
+export async function start(views, showDefault, onGoal) {
+  const match = await chooseExperience();
+  const render = match && views.get(match.key);
+  if (!render) return showDefault();
+  await render(); // resolve when visible
+  void match.shown();
+  onGoal(() => void match.completed());
+}`,
     server: `import { createExperimentHub } from '@raam751/sdk';
 
 ${options}
